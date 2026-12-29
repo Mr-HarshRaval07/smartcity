@@ -1,50 +1,67 @@
 # SmartCity
 
-A civic complaint platform. Citizens report problems such as potholes and broken streetlights, admins assign them, and officers upload proof of the fix. A machine learning model will estimate how long each complaint takes and flag likely delays.
+A civic complaint platform. Citizens report problems such as potholes and broken streetlights, admins assign them, and officers upload proof of the fix. A model trained on public data estimates how long each complaint may take and flags likely delays.
 
-## Status
+Not deployed publicly yet.
 
-| Phase | State |
-|---|---|
-| 1. Foundation | Built |
-| 2. Accounts and permissions | Built |
-| 3. Reporting | Built |
-| 4. Workflow | Built |
-| 5. Model training | Not started |
-| 6. Predictions in the app | Not started |
-| 7. Dashboard | Not started |
-| 8. Deployment | Not started |
+![Admin dashboard with demo data](docs/screenshots/dashboard.jpg)
 
-## Features so far
+![Complaint page with the prediction panel](docs/screenshots/prediction.jpg)
 
-- Sign-up, login, logout and password reset by email
-- Three roles: citizen, officer and admin. Public sign-up always creates a citizen
-- Admins manage departments and officer accounts. A new officer gets a link to choose a password
-- Citizens report a problem with a category, a map pin and up to three photos, and follow it on a timeline
-- Photos are decoded, re-encoded and stored privately, which removes location data
-- Admins verify, reject, prioritise, assign and reassign. Officers add notes and submit photo proof, which an admin approves or returns
-- Deadlines start at the first assignment, and overdue complaints are flagged
-- Every change is recorded in a history that the app can only add to
+The screenshots show invented demo data.
+
+## Features
+
+**Citizens** report a problem with a category, a map pin and up to three photos, then follow it on a timeline.
+
+**Admins** verify or reject reports, set a priority, assign and reassign officers, approve or return proof, and manage staff. A dashboard shows open, overdue and resolved complaints and the median time to resolve.
+
+**Officers** see only the complaints assigned to them, add notes, and submit photo proof.
+
+**Rules the server enforces**
+- Every status change goes through one table of allowed steps, and is saved together with its history entry
 - Two admins cannot assign the same complaint at once: the row is locked, and a database constraint backs it up
+- Deadlines start at the first assignment and survive reassignment
+- Each role gets only the records it may see; anything else returns 404
+- Photos are decoded, re-encoded and stored privately, which removes location data
+- History can only be added to through the app
 - Repeated failed logins are blocked for 15 minutes
-- Every API address is private unless it is explicitly made public
+
+## Delay prediction
+
+Trained on 301,423 New York City 311 complaints from 2024, chosen on 107,274 from spring 2025, and scored once on 93,643 from autumn 2025. Unresolved complaints are kept, not dropped.
+
+| Task | Chosen model | Test result | Compared with |
+|---|---|---|---|
+| Time estimate | Median for each sub-type | Mean error 5.54 days (times capped at 60) | 5.75 for the category median, 5.54 for Random Forest |
+| Delay risk | XGBoost | PR-AUC 0.324 | 0.190 for the category baseline, 0.187 for random guessing |
+
+Machine learning did not beat a simple median for the estimate, so the app uses the median. It did help rank which complaints will be slow. Delay risk is modest: on the test set, 46% of the complaints marked High were really delayed.
+
+**The model has not been validated for Ahmedabad or any other city.** Only admins see it, and it never changes a priority or a deadline. See the [evaluation report](ml/reports/report.md) and [model card](ml/reports/model_card.md).
 
 ## Architecture
 
-One Django application with a React frontend.
-
 ```
 React + TypeScript  ->  Django REST API  ->  PostgreSQL
+                              |
+                        private photo storage
+
+Offline: NYC 311 data -> training scripts -> model file read by Django
 ```
 
 | Folder | Contents |
 |---|---|
-| `backend/config/` | Settings, URLs, health check |
 | `backend/accounts/` | Users, roles, departments, sign-in |
 | `backend/complaints/` | Complaints, photos, workflow rules, history |
+| `backend/predictions/` | Model file, estimates, admin panel data |
+| `backend/dashboard/` | Dashboard numbers |
 | `backend/tests/` | Backend tests |
 | `frontend/src/` | React application and tests |
+| `ml/` | Download, training, evaluation and reports |
 | `docs/` | Design documents |
+
+The model has only 4,872 possible inputs, so training saves its answer for each one in a small file. The web app needs no machine learning library.
 
 ## Setup
 
@@ -111,6 +128,29 @@ npm run dev
 
 Open http://localhost:5173 and log in as the admin, or create a citizen account.
 
+### 5. Add demo data (optional)
+
+Set `DEMO_PASSWORD` in `.env`, then run this from `backend`:
+
+```powershell
+.venv\Scripts\python manage.py seed_demo
+```
+
+It creates labelled demo complaints and a demo citizen, admin and officers. Demo accounts see only demo data and cannot manage staff. Running it again replaces the demo complaints and leaves real ones alone.
+
+## Train the model
+
+The trained model is already included. To repeat the results, from `ml`:
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python download.py
+.venv\Scripts\python run.py
+```
+
+The download is about 90 MB. New York updates its records, so a later download can differ slightly from the one reported here.
+
 ## Tests
 
 Backend, from `backend`:
@@ -128,7 +168,13 @@ npm test
 npm run build
 ```
 
-GitHub Actions runs these checks on every push, using a real PostgreSQL database.
+From `ml`: `.venv\Scripts\python -m pytest`
+
+GitHub Actions runs these checks on every push, using a real PostgreSQL database. It also builds the production image and takes one complaint from report to resolved inside it, replaces the container, and restores a database backup.
+
+## Deployment
+
+The `Dockerfile` builds one image that serves React and the API. It needs a separate PostgreSQL database, a private S3-compatible bucket and an SMTP account. Set the names listed in `.env.example`, with `DEBUG` blank and `TRUSTED_PROXIES` set to `1` behind a host that handles HTTPS. The container updates the database when it starts. Health check address: `/api/health/`.
 
 ## Documentation
 
