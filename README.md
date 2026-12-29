@@ -43,9 +43,9 @@ Machine learning did not beat a simple median for the estimate, so the app uses 
 ## Architecture
 
 ```
-React + TypeScript  ->  Django REST API  ->  PostgreSQL
-                              |
-                        private photo storage
+React + TypeScript + Tailwind CSS  ->  Django REST API  ->  PostgreSQL
+                                              |
+                                    private photo storage
 
 Offline: NYC 311 data -> training scripts -> model file read by Django
 ```

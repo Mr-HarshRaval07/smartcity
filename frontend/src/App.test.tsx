@@ -49,6 +49,19 @@ test('a login error from the server is shown', async () => {
   expect((await screen.findByRole('alert')).textContent).toBe('Incorrect email or password.')
 })
 
+test('logging out works when the session has already ended', async () => {
+  const replies: Record<string, Reply> = {
+    'GET /api/auth/me/': { body: { user: { ...person, role: 'CITIZEN' } } },
+    'GET /api/complaints/?page=1&show=': { body: emptyPage },
+    'POST /api/auth/logout/': { status: 403, body: { detail: 'Authentication credentials were not provided.' } },
+  }
+  open('/', replies)
+  await screen.findByText('Hello, Asha')
+  replies['GET /api/auth/me/'] = { body: { user: null } }
+  fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+  expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy()
+})
+
 test.each(['CITIZEN', 'OFFICER'])('a %s cannot open the staff page', async (role) => {
   open('/staff', { 'GET /api/auth/me/': { body: { user: { ...person, role } } } })
   expect(await screen.findByText('Hello, Asha')).toBeTruthy()
@@ -194,6 +207,7 @@ test('the admin home shows the dashboard numbers and labels demo data', async ()
   open('/', {
     'GET /api/auth/me/': { body: { user: { ...person, role: 'ADMIN' } } },
     'GET /api/complaints/?page=1&show=': { body: { ...emptyPage, count: 1, results: [complaint] } },
+    'GET /api/complaints/?page=1&show=OVERDUE': { body: { ...emptyPage, count: 1, results: [{ ...complaint, title: 'Late repair' }] } },
     'GET /api/admin/dashboard/': {
       body: {
         open: 14, overdue: 5, resolved: 6, median_resolution_seconds: 183900, demo: 20,
@@ -206,5 +220,12 @@ test('the admin home shows the dashboard numbers and labels demo data', async ()
   expect(screen.getByText('Overdue', { selector: 'dt' }).nextSibling?.textContent).toBe('5')
   expect(screen.getByText('2 days 3 hours')).toBeTruthy()
   expect(screen.getByText('No estimate').nextSibling?.textContent).toBe('11')
-  expect(screen.getByText('Demo ·')).toBeTruthy()
+  expect(screen.getByText('Demo')).toBeTruthy()
+
+  // jsdom has neither of these.
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  Element.prototype.scrollIntoView = vi.fn()
+  fireEvent.click(screen.getByRole('link', { name: '5' }))
+  expect(await screen.findByText('Late repair')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Overdue' }).getAttribute('aria-pressed')).toBe('true')
 }, 20000)

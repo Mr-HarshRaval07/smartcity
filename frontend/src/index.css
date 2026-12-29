@@ -1,1 +1,66 @@
 @import "tailwindcss";
+@import "@fontsource-variable/public-sans/wght.css";
+
+@theme {
+  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand-50: #eef9f7;
+  --color-brand-100: #d3efe9;
+  --color-brand-200: #a9ddd4;
+  --color-brand-600: #0f766e;
+  --color-brand-700: #0b5f59;
+  --color-brand-800: #0a4b47;
+  --color-brand-900: #08383a;
+  --color-signal-300: #fbd185;
+  --color-signal-400: #f7b23b;
+  --color-signal-500: #ea9c17;
+
+  --animate-rise: rise 0.35s ease-out;
+  --animate-toast: toast 5s ease-in-out forwards;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+  }
+  @keyframes toast {
+    0% { opacity: 0; transform: translateY(12px); }
+    6%, 90% { opacity: 1; transform: none; }
+    100% { opacity: 0; visibility: hidden; }
+  }
+}
+
+@layer base {
+  body { @apply bg-slate-100 text-slate-900 antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
+  button:not(:disabled), summary, select { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-signal-500); outline-offset: 2px; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+}
+
+@layer components {
+  .card { @apply rounded-2xl border border-slate-200 bg-white shadow-sm; }
+  .link { @apply font-medium text-brand-700 underline decoration-brand-200 decoration-2 underline-offset-4 hover:decoration-brand-600; }
+  .control {
+    @apply mt-1.5 w-full rounded-lg border border-slate-400 bg-white px-3 py-2.5 text-base font-normal transition
+      hover:border-slate-500 focus:border-brand-600 focus:ring-4 focus:ring-brand-100 focus:outline-none
+      disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-500;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-semibold transition
+      active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary { @apply bg-brand-700 text-white hover:bg-brand-800; }
+  .btn-accent { @apply bg-signal-400 text-brand-900 hover:bg-signal-300; }
+  .btn-quiet { @apply border border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50; }
+  .btn-danger { @apply border border-red-300 bg-white text-red-800 hover:bg-red-50; }
+  .badge { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  /* The message still has to stay long enough to read. */
+  .animate-toast { animation: none !important; }
+}

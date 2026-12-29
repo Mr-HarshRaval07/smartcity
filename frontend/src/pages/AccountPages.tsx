@@ -1,15 +1,43 @@
-import { useState } from 'react'
+import { Camera, CircleCheck, Route } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { Link, useParams } from 'react-router'
 
 import { api, type User } from '../api'
 import { useAuth } from '../auth'
-import { Field, Form } from '../ui'
+import { Field, Form, PasswordField } from '../ui'
+
+const steps = [
+  [Camera, 'Report it', 'Add a photo and drop a pin on the map.'],
+  [Route, 'Follow it', 'See each step, from review to repair, with the deadline.'],
+  [CircleCheck, 'See it fixed', 'Work is closed only after an admin checks the proof.'],
+] as const
+
+function AccountPage({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="mx-auto grid max-w-4xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-lg md:grid-cols-2">
+      <aside className="bg-brand-900 p-8 text-white max-md:order-last md:p-10">
+        <p className="text-2xl font-bold tracking-tight text-balance">Broken road, dark street, blocked drain? Get it to the right people.</p>
+        <ol className="mt-8 space-y-6">
+          {steps.map(([Icon, name, text]) => (
+            <li key={name} className="flex gap-4">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-700 text-signal-300"><Icon size={20} aria-hidden /></span>
+              <span><strong className="block">{name}</strong><span className="text-sm text-brand-100">{text}</span></span>
+            </li>
+          ))}
+        </ol>
+      </aside>
+      <section className="space-y-5 p-6 sm:p-10">
+        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        {children}
+      </section>
+    </div>
+  )
+}
 
 export function Login() {
   const { setUser } = useAuth()
   return (
-    <section className="mx-auto max-w-sm space-y-4">
-      <h1 className="text-2xl font-semibold">Log in</h1>
+    <AccountPage title="Log in">
       <Form
         submitLabel="Log in"
         onSubmit={async (values) =>
@@ -17,23 +45,22 @@ export function Login() {
         }
       >
         <Field label="Email" name="email" type="email" autoComplete="username" required />
-        <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+        <PasswordField label="Password" name="password" autoComplete="current-password" required />
       </Form>
       <p>
-        <Link className="underline" to="/forgot-password">Forgot your password?</Link>
+        <Link className="link" to="/forgot-password">Forgot your password?</Link>
       </p>
       <p>
-        New here? <Link className="underline" to="/sign-up">Create an account</Link>
+        New here? <Link className="link" to="/sign-up">Create an account</Link>
       </p>
-    </section>
+    </AccountPage>
   )
 }
 
 export function SignUp() {
   const { setUser } = useAuth()
   return (
-    <section className="mx-auto max-w-sm space-y-4">
-      <h1 className="text-2xl font-semibold">Create an account</h1>
+    <AccountPage title="Create an account">
       <Form
         submitLabel="Create account"
         onSubmit={async (values) =>
@@ -42,17 +69,19 @@ export function SignUp() {
       >
         <Field label="Name" name="name" autoComplete="name" maxLength={150} required />
         <Field label="Email" name="email" type="email" autoComplete="username" required />
-        <Field label="Password" name="password" type="password" autoComplete="new-password" minLength={8} required />
+        <PasswordField label="Password" name="password" autoComplete="new-password" minLength={8} required />
       </Form>
-    </section>
+      <p className="text-sm">
+        Already have an account? <Link className="link" to="/login">Log in</Link>
+      </p>
+    </AccountPage>
   )
 }
 
 export function ForgotPassword() {
   const [message, setMessage] = useState('')
   return (
-    <section className="mx-auto max-w-sm space-y-4">
-      <h1 className="text-2xl font-semibold">Reset your password</h1>
+    <AccountPage title="Reset your password">
       {message ? (
         <p role="status">{message}</p>
       ) : (
@@ -65,7 +94,7 @@ export function ForgotPassword() {
           <Field label="Email" name="email" type="email" autoComplete="username" required />
         </Form>
       )}
-    </section>
+    </AccountPage>
   )
 }
 
@@ -73,11 +102,10 @@ export function ResetPassword() {
   const { uid, token } = useParams()
   const [message, setMessage] = useState('')
   return (
-    <section className="mx-auto max-w-sm space-y-4">
-      <h1 className="text-2xl font-semibold">Choose a new password</h1>
+    <AccountPage title="Choose a new password">
       {message ? (
         <p role="status">
-          {message} <Link className="underline" to="/login">Log in</Link>
+          {message} <Link className="link" to="/login">Log in</Link>
         </p>
       ) : (
         <Form
@@ -87,9 +115,9 @@ export function ResetPassword() {
             setMessage((await api<{ detail: string }>('auth/password-reset/confirm/', 'POST', data)).detail)
           }}
         >
-          <Field label="New password" name="password" type="password" autoComplete="new-password" minLength={8} required />
+          <PasswordField label="New password" name="password" autoComplete="new-password" minLength={8} required />
         </Form>
       )}
-    </section>
+    </AccountPage>
   )
 }

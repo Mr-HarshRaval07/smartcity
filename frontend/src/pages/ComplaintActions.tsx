@@ -1,8 +1,9 @@
+import { ChevronDown } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 
 import { api, type Complaint, type Officer } from '../api'
 import { priorityNames } from '../format'
-import { ErrorMessage, Field, Form, Select, TextArea } from '../ui'
+import { ErrorMessage, Form, PhotoField, Select, TextArea } from '../ui'
 
 function PrioritySelect({ current }: { current: string }) {
   return (
@@ -38,10 +39,6 @@ function OfficerSelect({ complaint }: { complaint: Complaint }) {
   )
 }
 
-const photosField = (label: string, required = false) => (
-  <Field label={label} name="photos" type="file" accept="image/jpeg,image/png" multiple required={required} />
-)
-
 /** The label and inputs for each action the server can offer. */
 const forms: Record<string, { label: string; inputs?: (complaint: Complaint) => ReactNode }> = {
   'start-review': { label: 'Start review' },
@@ -55,7 +52,7 @@ const forms: Record<string, { label: string; inputs?: (complaint: Complaint) => 
     inputs: () => (
       <>
         <TextArea label="What was done?" name="note" maxLength={1000} required />
-        {photosField('Photos (1 to 3)', true)}
+        <PhotoField label="Photos (1 to 3)" required />
       </>
     ),
   },
@@ -66,7 +63,7 @@ const forms: Record<string, { label: string; inputs?: (complaint: Complaint) => 
     inputs: () => (
       <>
         <TextArea label="Note (staff only)" name="note" maxLength={1000} required />
-        {photosField('Photos (optional, up to 3)')}
+        <PhotoField label="Photos (optional, up to 3)" />
       </>
     ),
   },
@@ -81,23 +78,38 @@ export default function ComplaintActions({ complaint, onChange }: {
   const offered = Object.entries(forms).filter(([action]) => complaint.actions.includes(action))
   if (offered.length === 0) return null
   return (
-    <section className="space-y-6">
-      <h2 className="text-lg font-semibold">Next step</h2>
-      {offered.map(([action, { label, inputs }]) => (
-        // The status in the key gives a fresh form after every change.
-        <Form
-          key={`${action}-${complaint.status}`}
-          submitLabel={label}
-          onSubmit={async (_, data) => {
-            const photos = (data.getAll('photos') as File[]).filter((photo) => photo.size > 0)
-            data.delete('photos')
-            photos.forEach((photo) => data.append('photos', photo))
-            onChange(await api<Complaint>(`complaints/${complaint.id}/${action}/`, 'POST', data))
-          }}
-        >
-          {inputs?.(complaint)}
-        </Form>
-      ))}
+    <section className="card overflow-hidden border-t-4 border-t-signal-400">
+      <h2 className="px-5 pt-4 text-lg font-bold">Next step</h2>
+      <div className="divide-y divide-slate-200">
+        {offered.map(([action, { label, inputs }], index) => {
+          const form = (
+            // The status in the key gives a fresh form after every change.
+            <Form
+              key={`${action}-${complaint.status}`}
+              submitLabel={label}
+              look={action === 'reject' || action === 'return-proof' ? 'danger' : 'primary'}
+              onSubmit={async (_, data) => {
+                const photos = (data.getAll('photos') as File[]).filter((photo) => photo.size > 0)
+                data.delete('photos')
+                photos.forEach((photo) => data.append('photos', photo))
+                onChange(await api<Complaint>(`complaints/${complaint.id}/${action}/`, 'POST', data))
+              }}
+            >
+              {inputs?.(complaint)}
+            </Form>
+          )
+          if (index === 0) return <div key={action} className="p-5 pt-3">{form}</div>
+          // The other choices stay folded, so the main one is clear.
+          return (
+            <details key={`${action}-${complaint.status}`} className="group">
+              <summary className="flex items-center justify-between px-5 py-3.5 font-semibold transition hover:bg-slate-50">
+                {label}<ChevronDown size={18} aria-hidden className="transition group-open:rotate-180" />
+              </summary>
+              <div className="px-5 pb-5">{form}</div>
+            </details>
+          )
+        })}
+      </div>
     </section>
   )
 }

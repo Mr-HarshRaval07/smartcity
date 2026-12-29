@@ -1,3 +1,5 @@
+import { CalendarClock, ChevronDown, Hourglass, Info, TriangleAlert } from 'lucide-react'
+
 import type { Complaint, Prediction } from '../api'
 import { riskNames, showTime } from '../format'
 
@@ -23,28 +25,30 @@ function ranked(importance: Record<string, number>) {
 function Values({ complaint, prediction }: { complaint: Complaint; prediction: Prediction }) {
   const { inputs, importance, later_than_deadline: later } = prediction
   const facts = [
-    ['Estimated total time', estimateText(prediction), 'Model estimate, counted from the report'],
+    [Hourglass, 'Estimated total time', estimateText(prediction), 'Model estimate, counted from the report'],
     [
+      TriangleAlert,
       'Delay risk',
       riskNames[prediction.risk_level] +
         (prediction.risk_probability === null ? '' : ` (${Math.round(prediction.risk_probability * 100)}%)`),
       'Chance of being unusually slow for its category. Not the chance of missing the deadline.',
     ],
     [
+      CalendarClock,
       'Official deadline',
       complaint.deadline_at ? showTime(complaint.deadline_at) : 'Starts at assignment',
       'Set by priority, counted from the first assignment. Not a prediction.',
     ],
-  ]
+  ] as const
   return (
     <>
       <dl className="grid gap-4 sm:grid-cols-3">
-        {facts.map(([name, value, help]) => (
-          <div key={name}>
-            <dt className="text-sm">{name}</dt>
+        {facts.map(([Icon, name, value, help]) => (
+          <div key={name} className="rounded-xl bg-brand-50 p-4">
+            <dt className="flex items-center gap-2 text-sm font-medium text-brand-800"><Icon size={18} aria-hidden />{name}</dt>
             <dd>
-              <strong className="block text-lg">{value}</strong>
-              <span className="text-sm">{help}</span>
+              <strong className="mt-1 block text-xl">{value}</strong>
+              <span className="text-sm text-slate-600">{help}</span>
             </dd>
           </div>
         ))}
@@ -54,7 +58,11 @@ function Values({ complaint, prediction }: { complaint: Complaint; prediction: P
           Comparison: report time plus the estimate falls {later ? 'after' : 'before'} the deadline.
         </p>
       )}
-      <div className="space-y-1 text-sm">
+      <details className="group text-sm">
+        <summary className="link inline-flex items-center gap-1">
+          How this was worked out<ChevronDown size={16} aria-hidden className="transition group-open:rotate-180" />
+        </summary>
+        <div className="mt-3 space-y-1.5 text-slate-700">
         <p>
           Inputs used: {complaint.category}, {complaint.sub_type}, {weekdays[inputs.weekday]},{' '}
           {String(inputs.hour).padStart(2, '0')}:00 to {String(inputs.hour).padStart(2, '0')}:59
@@ -66,7 +74,8 @@ function Values({ complaint, prediction }: { complaint: Complaint; prediction: P
           </p>
         )}
         <p>Model version {prediction.model_version}</p>
-      </div>
+        </div>
+      </details>
     </>
   )
 }
@@ -74,10 +83,10 @@ function Values({ complaint, prediction }: { complaint: Complaint; prediction: P
 export default function PredictionPanel({ complaint }: { complaint: Complaint }) {
   const prediction = complaint.admin?.prediction
   return (
-    <section className="space-y-4 rounded border border-slate-300 bg-slate-50 p-4">
-      <h2 className="text-lg font-semibold">Prediction</h2>
+    <section className="card space-y-4 p-5">
+      <h2 className="text-lg font-bold">Prediction</h2>
       {prediction ? <Values complaint={complaint} prediction={prediction} /> : <p>No estimate available.</p>}
-      <p className="text-sm font-medium">Trained on New York City data. Not validated for Ahmedabad.</p>
+      <p className="flex items-center gap-2 text-sm font-medium"><Info size={18} aria-hidden className="shrink-0 text-brand-700" />Trained on New York City data. Not validated for Ahmedabad.</p>
     </section>
   )
 }

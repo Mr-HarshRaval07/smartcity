@@ -41,25 +41,26 @@ export default function ManageStaff() {
   const active = departments.filter((department) => department.is_active)
 
   return (
-    <div className="space-y-10">
-      <h1 className="text-2xl font-semibold">Officers and departments</h1>
+    <div className="space-y-6">
+      <h1 className="text-3xl font-bold tracking-tight">Officers and departments</h1>
       <ErrorMessage>{error}</ErrorMessage>
-      {isDemo && <p>The demo account can look at this page but not change it.</p>}
+      {isDemo && <p className="card p-4 text-sm">The demo account can look at this page but not change it.</p>}
 
-      <section className="grid gap-8 md:grid-cols-[2fr_1fr]">
-        <div>
-          <h2 className="text-lg font-semibold">Officers</h2>
+      <section className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
+        <div className="card p-5">
+          <h2 className="text-lg font-bold">Officers</h2>
           {officers.length === 0 && <p className="mt-2">No officers yet.</p>}
-          <ul className="mt-2 divide-y divide-slate-300">
+          <ul className="mt-2 divide-y divide-slate-200">
             {officers.map((officer) => (
               <li key={officer.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <span>
-                  <strong>{officer.name}</strong> ({officer.department_name})
+                  <strong>{officer.name}</strong> <span className="badge ml-1 bg-brand-50 text-brand-800">{officer.department_name}</span>
                   <br />
-                  {officer.email}
-                  {!officer.is_active && ' · Deactivated'}
+                  <span className="text-sm break-all text-slate-600">{officer.email}{!officer.is_active && ' · Deactivated'}</span>
                 </span>
                 <Button
+                  look="quiet"
+                  disabled={isDemo}
                   aria-label={`${officer.is_active ? 'Deactivate' : 'Reactivate'} ${officer.name}`}
                   onClick={() => update(`admin/officers/${officer.id}/`, { is_active: !officer.is_active })}
                 >
@@ -69,8 +70,8 @@ export default function ManageStaff() {
             ))}
           </ul>
         </div>
-        <div>
-          <h2 className="mb-2 text-lg font-semibold">Add an officer</h2>
+        <div className="card p-5">
+          <h2 className="mb-3 text-lg font-bold">Add an officer</h2>
           <Form
             submitLabel="Add officer"
             onSubmit={async (values) => {
@@ -91,14 +92,16 @@ export default function ManageStaff() {
         </div>
       </section>
 
-      <section className="grid gap-8 md:grid-cols-[2fr_1fr]">
-        <div>
-          <h2 className="text-lg font-semibold">Departments</h2>
-          <ul className="mt-2 divide-y divide-slate-300">
+      <section className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
+        <div className="card p-5">
+          <h2 className="text-lg font-bold">Departments</h2>
+          <ul className="mt-2 divide-y divide-slate-200">
             {departments.map((department) => (
               <li key={department.id} className="flex items-center justify-between py-3">
                 <span>{department.name}{!department.is_active && ' · Closed'}</span>
                 <Button
+                  look="quiet"
+                  disabled={isDemo}
                   aria-label={`${department.is_active ? 'Close' : 'Reopen'} ${department.name}`}
                   onClick={() => update(`admin/departments/${department.id}/`, { is_active: !department.is_active })}
                 >
@@ -108,8 +111,8 @@ export default function ManageStaff() {
             ))}
           </ul>
         </div>
-        <div>
-          <h2 className="mb-2 text-lg font-semibold">Add a department</h2>
+        <div className="card p-5">
+          <h2 className="mb-3 text-lg font-bold">Add a department</h2>
           <Form
             submitLabel="Add department"
             onSubmit={async (values) => {

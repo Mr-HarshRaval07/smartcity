@@ -17,7 +17,7 @@ function Picker({ position, onPick }: { position: Position | null; onPick: (posi
   return (
     <button
       type="button"
-      className="absolute bottom-6 left-2 z-[1000] rounded border border-slate-500 bg-white px-3 py-2 text-sm font-medium"
+      className="absolute bottom-6 left-2 z-[1000] rounded-lg border border-slate-400 bg-white px-3 py-2 text-sm font-semibold shadow-md transition hover:bg-brand-50"
       onClick={(event) => {
         event.stopPropagation()
         onPick(map.getCenter().wrap())
@@ -37,7 +37,7 @@ export default function ComplaintMap({ position, onPick }: {
     <MapContainer
       center={position ?? ahmedabad}
       zoom={position ? 16 : 12}
-      className="h-80 w-full rounded border border-slate-400"
+      className="isolate h-80 w-full rounded-xl border border-slate-300"
     >
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
