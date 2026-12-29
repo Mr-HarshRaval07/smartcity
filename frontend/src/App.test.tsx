@@ -226,7 +226,7 @@ test('the reset token is taken from the link, hidden, and sent in the body only'
     'POST /api/auth/password-reset/confirm/': { body: { detail: 'Your password has been changed.' } },
   }, <Address />)
   fireEvent.change(await screen.findByLabelText('New password'), { target: { value: 'a-new-long-password' } })
-  expect(document.querySelector('output')!.textContent).toBe('/reset-password')
+  await waitFor(() => expect(document.querySelector('output')!.textContent).toBe('/reset-password'))
   fireEvent.submit(screen.getByRole('button', { name: 'Save password' }).closest('form')!)
   expect(await screen.findByText(/Your password has been changed/)).toBeTruthy()
   expect(sent(fetchMock, 'POST')).toEqual([
