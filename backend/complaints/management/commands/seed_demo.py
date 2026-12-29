@@ -50,6 +50,10 @@ COMPLAINTS = [
     ("dirty-street", "Garbage outside the school", 23.0155, 72.5850, 11, "HIGH", "approve"),
     ("leak", "Leaking pipe joint", 23.0633, 72.5599, 18, "MEDIUM", "approve"),
     ("other", "Noise from a private event", 23.0240, 72.5377, 6, "", "reject"),
+    # Active work for one officer at three different stages.
+    ("cracked-road", "Cracks across the bridge road", 23.0265, 72.5745, 2, "MEDIUM", "assign"),
+    ("pothole", "Pothole at the school crossing", 23.0374, 72.5617, 1, "HIGH", "work"),
+    ("failed-repair", "Repaired patch has sunk again", 23.0442, 72.5856, 6, "LOW", "return"),
 ]
 
 
@@ -129,6 +133,9 @@ class Command(BaseCommand):
                 ("proof", officer, "submit-proof", proof),
                 ("approve", admin, "approve", {}),
             ]
+            if last == "return":
+                remarks = "The edges are still loose. Please seal them and add a new photo."
+                steps[-1] = ("return", admin, "return-proof", {"note": remarks})
         names = [name for name, *_ in steps]
         steps = steps[: names.index(last) + 1] if last in names else []
         for number, (_, user, action, data) in enumerate(steps, 1):

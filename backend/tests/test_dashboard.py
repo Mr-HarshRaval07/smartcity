@@ -74,7 +74,7 @@ def test_every_number_matches_a_direct_query(api, admin, demo, complaint):
     assert {row["level"]: row["open"] for row in data["open_by_risk"] if row["open"]} == by_risk
     assert sum(row["open"] for row in data["open_by_category"]) == data["open"]
     assert sum(row["open"] for row in data["open_by_risk"]) == data["open"]
-    assert data["demo"] == 20
+    assert data["demo"] == 23
 
 
 def test_an_empty_dashboard(api, admin):
@@ -97,7 +97,7 @@ def test_demo_complaints_are_labelled_and_look_real(api, admin, demo, complaint)
 def test_demo_admin_sees_no_real_people(api, demo_admin, officer, complaint):
     data = dashboard(api, demo_admin)
     assert data["demo"] == Complaint.objects.filter(is_demo=True).count()
-    assert data["open"] == 14
+    assert data["open"] == 17
     assert api.get(f"/api/complaints/{complaint.pk}/").status_code == 404
     assert api.get(f"/api/photos/{complaint.photos.get().pk}/").status_code == 404
     assert api.post(f"/api/complaints/{complaint.pk}/start-review/").status_code == 404
@@ -147,7 +147,7 @@ def test_running_the_demo_again_replaces_only_demo_complaints(demo, complaint, p
     before = set(Complaint.objects.filter(is_demo=True).values_list("pk", flat=True))
     call_command("seed_demo", verbosity=0)
     after = set(Complaint.objects.filter(is_demo=True).values_list("pk", flat=True))
-    assert len(after) == len(before) == 20
+    assert len(after) == len(before) == 23
     assert not before & after
     assert complaint.history.count() == 1
     assert StatusHistory.objects.filter(complaint=complaint).exists()
