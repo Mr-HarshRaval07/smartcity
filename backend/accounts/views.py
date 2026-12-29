@@ -57,17 +57,16 @@ class LoginView(PublicFormView):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
-        if login_limits.is_blocked(request, email):
+        if not login_limits.start_attempt(request, email):
             return Response(
                 {"detail": "Too many failed attempts. Try again in 15 minutes."},
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
         user = authenticate(request, username=email, password=serializer.validated_data["password"])
         if user is None:
-            login_limits.record_failure(request, email)
             # The same message for a wrong password, unknown email or deactivated account.
             return Response({"detail": "Incorrect email or password."}, status=400)
-        login_limits.clear_account(request, email)
+        login_limits.forgive_attempt(request, email)
         login(request, user)
         return Response({"user": CurrentUserSerializer(user).data})
 

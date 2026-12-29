@@ -1,33 +1,98 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
+import { Link, Navigate, Route, Routes } from 'react-router'
 
-type Status = 'checking' | 'connected' | 'unavailable'
+import { api, type Role, type User } from './api'
+import { AuthContext, useAuth } from './auth'
+import { ForgotPassword, Login, ResetPassword, SignUp } from './pages/AccountPages'
+import ManageStaff from './pages/ManageStaff'
+import { ErrorMessage } from './ui'
 
-const messages: Record<Status, string> = {
-  checking: 'Checking the server…',
-  connected: 'Server and database are connected.',
-  unavailable: 'The server or database is not available.',
+const roleNames: Record<Role, string> = { CITIZEN: 'Citizen', OFFICER: 'Officer', ADMIN: 'Admin' }
+
+function Home() {
+  const { user } = useAuth()
+  if (!user) return <Navigate to="/login" replace />
+  return (
+    <section className="space-y-4">
+      <h1 className="text-2xl font-semibold">Hello, {user.name}</h1>
+      <p>
+        You are signed in as: {roleNames[user.role]}
+        {user.department && `, ${user.department}`}
+      </p>
+      {user.role === 'ADMIN' && (
+        <Link className="underline" to="/staff">Manage officers and departments</Link>
+      )}
+    </section>
+  )
+}
+
+/** Hides pages for convenience only. The server checks every request itself. */
+function Only({ role, children }: { role: Role; children: ReactNode }) {
+  const { user } = useAuth()
+  return user?.role === role ? children : <Navigate to="/" replace />
+}
+
+function SignedOut({ children }: { children: ReactNode }) {
+  return useAuth().user ? <Navigate to="/" replace /> : children
+}
+
+function Header() {
+  const { user, setUser } = useAuth()
+  const [error, setError] = useState('')
+
+  async function logOut() {
+    try {
+      await api('auth/logout/', 'POST')
+      setUser(null)
+    } catch (problem) {
+      setError((problem as Error).message)
+    }
+  }
+
+  return (
+    <header className="border-b border-slate-300">
+      <div className="mx-auto flex max-w-5xl items-center justify-between p-4">
+        <Link to="/" className="text-xl font-semibold">SmartCity</Link>
+        {user && <button className="underline" onClick={logOut}>Log out</button>}
+      </div>
+      <ErrorMessage>{error}</ErrorMessage>
+    </header>
+  )
 }
 
 export default function App() {
-  const [status, setStatus] = useState<Status>('checking')
+  const [user, setUser] = useState<User | null>(null)
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
 
   useEffect(() => {
-    const controller = new AbortController()
-    fetch('/api/health/', { signal: controller.signal })
-      .then((response) => setStatus(response.ok ? 'connected' : 'unavailable'))
-      .catch(() => {
-        if (!controller.signal.aborted) setStatus('unavailable')
+    api<{ user: User | null }>('auth/me/')
+      .then((data) => {
+        setUser(data.user)
+        setState('ready')
       })
-    return () => controller.abort()
+      .catch(() => setState('failed'))
   }, [])
 
   return (
-    <main className="mx-auto max-w-xl p-8 text-slate-900">
-      <h1 className="text-3xl font-semibold">SmartCity</h1>
-      <p className="mt-2 text-slate-600">Civic complaint platform. Foundation build.</p>
-      <p role="status" className="mt-6 rounded border border-slate-300 p-4">
-        {messages[status]}
-      </p>
-    </main>
+    <AuthContext value={{ user, setUser }}>
+      <div className="min-h-screen text-slate-900">
+        <Header />
+        <main className="mx-auto max-w-5xl p-4 py-8">
+          {state === 'loading' && <p role="status">Loading…</p>}
+          {state === 'failed' && <ErrorMessage>The server is not available. Please try again later.</ErrorMessage>}
+          {state === 'ready' && (
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/login" element={<SignedOut><Login /></SignedOut>} />
+              <Route path="/sign-up" element={<SignedOut><SignUp /></SignedOut>} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password/:uid/:token" element={<ResetPassword />} />
+              <Route path="/staff" element={<Only role="ADMIN"><ManageStaff /></Only>} />
+              <Route path="*" element={<p>Page not found.</p>} />
+            </Routes>
+          )}
+        </main>
+      </div>
+    </AuthContext>
   )
 }

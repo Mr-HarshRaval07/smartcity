@@ -17,6 +17,17 @@ class Department(models.Model):
         return self.name
 
 
+class LoginAttempts(models.Model):
+    """Recent login attempts for one hashed account or address key. See login_limits.py."""
+
+    key = models.CharField(max_length=64, unique=True)
+    count = models.PositiveIntegerField(default=0)
+    window_started_at = models.DateTimeField()
+
+    def __str__(self):
+        return self.key
+
+
 class Role(models.TextChoices):
     CITIZEN = "CITIZEN", "Citizen"
     OFFICER = "OFFICER", "Officer"

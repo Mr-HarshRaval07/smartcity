@@ -7,7 +7,7 @@ def create(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    """Create the table behind the login limits, so setup needs only `migrate`."""
+    """Create the cache table behind the sign-up and reset limits, so setup needs only `migrate`."""
 
     dependencies = [("accounts", "0002_roles_and_departments")]
 

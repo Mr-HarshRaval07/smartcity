@@ -1,35 +1,53 @@
-"""Limits on failed logins, counted per email and address, and per address overall."""
+"""Limits on failed logins, counted per email and address, and per address overall.
+
+An attempt is counted before the password is checked, under a row lock. Many guesses sent
+at the same moment therefore cannot all pass before the first failure is recorded.
+"""
 
 import hashlib
+from datetime import timedelta
 
-from django.core.cache import cache
+from django.db import transaction
+from django.db.models import F
+from django.utils import timezone
 from rest_framework.throttling import BaseThrottle
 
-WINDOW_SECONDS = 15 * 60
+from accounts.models import LoginAttempts
+
+WINDOW = timedelta(minutes=15)
 MAX_PER_ACCOUNT = 5
 MAX_PER_ADDRESS = 30
 
 
 def _keys(request, email):
     address = BaseThrottle().get_ident(request)
-    account = hashlib.sha256(f"{email.strip().lower()}|{address}".encode()).hexdigest()
-    place = hashlib.sha256(address.encode()).hexdigest()
-    return f"login:account:{account}", f"login:address:{place}"
+    account = hashlib.sha256(f"account|{email.strip().lower()}|{address}".encode()).hexdigest()
+    place = hashlib.sha256(f"address|{address}".encode()).hexdigest()
+    return account, place
 
 
-def is_blocked(request, email):
+@transaction.atomic
+def start_attempt(request, email):
+    """Count one attempt. Return False if this account or address has used up its limit."""
+    now = timezone.now()
+    rows = []
+    for key, limit in zip(_keys(request, email), (MAX_PER_ACCOUNT, MAX_PER_ADDRESS), strict=True):
+        LoginAttempts.objects.get_or_create(key=key, defaults={"window_started_at": now})
+        row = LoginAttempts.objects.select_for_update().get(key=key)
+        if row.window_started_at <= now - WINDOW:
+            row.count, row.window_started_at = 0, now
+        if row.count >= limit:
+            return False
+        row.count += 1
+        rows.append(row)
+    for row in rows:
+        row.save()
+    return True
+
+
+@transaction.atomic
+def forgive_attempt(request, email):
+    """After a successful login, forget failures for the account and uncount this attempt."""
     account, address = _keys(request, email)
-    return cache.get(account, 0) >= MAX_PER_ACCOUNT or cache.get(address, 0) >= MAX_PER_ADDRESS
-
-
-def record_failure(request, email):
-    for key in _keys(request, email):
-        if not cache.add(key, 1, WINDOW_SECONDS):
-            try:
-                cache.incr(key)
-            except ValueError:  # Expired between the two calls.
-                cache.set(key, 1, WINDOW_SECONDS)
-
-
-def clear_account(request, email):
-    cache.delete(_keys(request, email)[0])
+    LoginAttempts.objects.filter(key=account).update(count=0)
+    LoginAttempts.objects.filter(key=address, count__gt=0).update(count=F("count") - 1)

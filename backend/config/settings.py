@@ -46,7 +46,7 @@ DATABASES = {
         "OPTIONS": {"connect_timeout": 5},
     }
 }
-# Login limits live in the database so every server process shares them.
+# Sign-up and reset limits live in the database so every server process shares them.
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.db.DatabaseCache",
