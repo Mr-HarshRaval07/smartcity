@@ -131,15 +131,15 @@ function OfficerRow({ officer, departments, disabled, update }: {
             {proofs > 0 ? (
               <p>Approve or return the proof from {officer.name} first. You can find it on the dashboard under the status Proof submitted.</p>
             ) : (
-              <>
-                <p>
-                  {officer.name} has {complaints(active)}. They go back to the {officer.department_name} queue and are given
-                  to other officers automatically. The deadlines stay the same.
-                </p>
-                <Button look="danger" onClick={deactivate}>Hand over and deactivate</Button>
-              </>
+              <p>
+                {officer.name} has {complaints(active)}. They go back to the {officer.department_name} queue and are given
+                to other officers automatically. The deadlines stay the same.
+              </p>
             )}
-            <Button look="quiet" onClick={() => setLeaving(false)}>Cancel</Button>
+            <div className="flex flex-wrap gap-2">
+              {proofs === 0 && <Button look="danger" onClick={deactivate}>Hand over and deactivate</Button>}
+              <Button look="quiet" onClick={() => setLeaving(false)}>Cancel</Button>
+            </div>
           </div>
         )}
       </div>
