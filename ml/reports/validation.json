@@ -1,0 +1,382 @@
+{
+  "data": {
+    "train": {
+      "rows": 301423,
+      "outcomes": {
+        "within window": 282990,
+        "closed later": 8054,
+        "no closing date": 9711,
+        "impossible date": 668
+      },
+      "same_instant": 9980,
+      "same_instant_by_category": {
+        "drainage": 374,
+        "garbage": 0,
+        "road": 4362,
+        "streetlight": 761,
+        "traffic-signal": 616,
+        "tree": 0,
+        "water-leakage": 3867
+      },
+      "recorded_as_60": 0.0612,
+      "busiest_closing_day": {
+        "drainage": {
+          "closures": 228,
+          "usual": 41
+        },
+        "garbage": {
+          "closures": 784,
+          "usual": 272
+        },
+        "road": {
+          "closures": 375,
+          "usual": 136
+        },
+        "streetlight": {
+          "closures": 153,
+          "usual": 7
+        },
+        "traffic-signal": {
+          "closures": 423,
+          "usual": 57
+        },
+        "tree": {
+          "closures": 366,
+          "usual": 8
+        },
+        "water-leakage": {
+          "closures": 782,
+          "usual": 77
+        }
+      }
+    },
+    "validation": {
+      "rows": 107274,
+      "outcomes": {
+        "within window": 100711,
+        "closed later": 2763,
+        "no closing date": 3502,
+        "impossible date": 298
+      },
+      "same_instant": 4246,
+      "same_instant_by_category": {
+        "drainage": 118,
+        "garbage": 0,
+        "road": 1627,
+        "streetlight": 221,
+        "traffic-signal": 1027,
+        "tree": 0,
+        "water-leakage": 1253
+      },
+      "recorded_as_60": 0.0612,
+      "busiest_closing_day": {
+        "drainage": {
+          "closures": 136,
+          "usual": 40
+        },
+        "garbage": {
+          "closures": 673,
+          "usual": 270
+        },
+        "road": {
+          "closures": 346,
+          "usual": 175
+        },
+        "streetlight": {
+          "closures": 118,
+          "usual": 4
+        },
+        "traffic-signal": {
+          "closures": 424,
+          "usual": 62
+        },
+        "tree": {
+          "closures": 328,
+          "usual": 7
+        },
+        "water-leakage": {
+          "closures": 578,
+          "usual": 54
+        }
+      }
+    }
+  },
+  "estimate": {
+    "scores": {
+      "category median": {
+        "mae": 5.8614,
+        "median_error": 0.8163,
+        "by_category": {
+          "drainage": {
+            "mae": 1.776,
+            "median_error": 0.1236
+          },
+          "garbage": {
+            "mae": 2.9185,
+            "median_error": 0.8753
+          },
+          "road": {
+            "mae": 4.9786,
+            "median_error": 0.7695
+          },
+          "streetlight": {
+            "mae": 15.214,
+            "median_error": 5.1344
+          },
+          "traffic-signal": {
+            "mae": 1.3978,
+            "median_error": 0.0451
+          },
+          "tree": {
+            "mae": 21.5651,
+            "median_error": 8.0764
+          },
+          "water-leakage": {
+            "mae": 4.0608,
+            "median_error": 0.233
+          }
+        }
+      },
+      "category + sub-type median": {
+        "mae": 5.6829,
+        "median_error": 0.8377,
+        "by_category": {
+          "drainage": {
+            "mae": 1.604,
+            "median_error": 0.1694
+          },
+          "garbage": {
+            "mae": 2.7177,
+            "median_error": 0.8757
+          },
+          "road": {
+            "mae": 4.9233,
+            "median_error": 0.9196
+          },
+          "streetlight": {
+            "mae": 14.9911,
+            "median_error": 5.0431
+          },
+          "traffic-signal": {
+            "mae": 1.4037,
+            "median_error": 0.0549
+          },
+          "tree": {
+            "mae": 20.7997,
+            "median_error": 11.0224
+          },
+          "water-leakage": {
+            "mae": 4.05,
+            "median_error": 0.3253
+          }
+        }
+      },
+      "random forest": {
+        "mae": 5.6469,
+        "median_error": 0.7725,
+        "by_category": {
+          "drainage": {
+            "mae": 1.6014,
+            "median_error": 0.1613
+          },
+          "garbage": {
+            "mae": 2.6847,
+            "median_error": 0.8695
+          },
+          "road": {
+            "mae": 4.7848,
+            "median_error": 0.6965
+          },
+          "streetlight": {
+            "mae": 14.9471,
+            "median_error": 4.9144
+          },
+          "traffic-signal": {
+            "mae": 1.3986,
+            "median_error": 0.053
+          },
+          "tree": {
+            "mae": 20.8869,
+            "median_error": 12.6856
+          },
+          "water-leakage": {
+            "mae": 4.0549,
+            "median_error": 0.3449
+          }
+        }
+      },
+      "xgboost": {
+        "mae": 5.7386,
+        "median_error": 1.0271,
+        "by_category": {
+          "drainage": {
+            "mae": 1.658,
+            "median_error": 0.2922
+          },
+          "garbage": {
+            "mae": 2.7345,
+            "median_error": 0.9763
+          },
+          "road": {
+            "mae": 4.9587,
+            "median_error": 0.959
+          },
+          "streetlight": {
+            "mae": 14.9416,
+            "median_error": 5.0757
+          },
+          "traffic-signal": {
+            "mae": 1.5377,
+            "median_error": 0.2332
+          },
+          "tree": {
+            "mae": 20.8495,
+            "median_error": 10.4952
+          },
+          "water-leakage": {
+            "mae": 4.2626,
+            "median_error": 0.9746
+          }
+        }
+      }
+    },
+    "settings": {
+      "random forest": {
+        "min_samples_leaf": 100
+      },
+      "xgboost": {
+        "max_depth": 3,
+        "n_estimators": 300,
+        "learning_rate": 0.1
+      }
+    },
+    "chosen": "category + sub-type median"
+  },
+  "risk": {
+    "thresholds": {
+      "drainage": 1.4611,
+      "garbage": 3.9352,
+      "road": 3.9818,
+      "streetlight": 43.0129,
+      "traffic-signal": 1.0,
+      "tree": 60.0,
+      "water-leakage": 2.2467
+    },
+    "scores": {
+      "category share": {
+        "pr_auc": 0.2373,
+        "delayed_share": 0.2042,
+        "medium": {
+          "flagged": 9900,
+          "precision": 0.3011,
+          "recall": 0.1361
+        },
+        "high": {
+          "flagged": 0,
+          "precision": null,
+          "recall": 0.0
+        }
+      },
+      "random forest": {
+        "pr_auc": 0.3674,
+        "delayed_share": 0.2042,
+        "medium": {
+          "flagged": 51916,
+          "precision": 0.3202,
+          "recall": 0.7589
+        },
+        "high": {
+          "flagged": 2061,
+          "precision": 0.4901,
+          "recall": 0.0461
+        }
+      },
+      "xgboost": {
+        "pr_auc": 0.3679,
+        "delayed_share": 0.2042,
+        "medium": {
+          "flagged": 50760,
+          "precision": 0.3219,
+          "recall": 0.7458
+        },
+        "high": {
+          "flagged": 1523,
+          "precision": 0.5102,
+          "recall": 0.0355
+        }
+      }
+    },
+    "settings": {
+      "random forest": {
+        "min_samples_leaf": 100
+      },
+      "xgboost": {
+        "max_depth": 3,
+        "n_estimators": 300,
+        "learning_rate": 0.1
+      }
+    },
+    "chosen": "xgboost",
+    "cutoffs": {
+      "medium": 0.204,
+      "high": 0.465
+    },
+    "calibration_error": 0.007,
+    "calibration": [
+      {
+        "rows": 37005,
+        "predicted": 0.0602,
+        "actual": 0.066
+      },
+      {
+        "rows": 18673,
+        "predicted": 0.1497,
+        "actual": 0.158
+      },
+      {
+        "rows": 21620,
+        "predicted": 0.2515,
+        "actual": 0.2589
+      },
+      {
+        "rows": 22347,
+        "predicted": 0.3443,
+        "actual": 0.3349
+      },
+      {
+        "rows": 6932,
+        "predicted": 0.439,
+        "actual": 0.4388
+      },
+      {
+        "rows": 585,
+        "predicted": 0.5585,
+        "actual": 0.547
+      },
+      {
+        "rows": 112,
+        "predicted": 0.6443,
+        "actual": 0.625
+      }
+    ],
+    "show_probability": true
+  },
+  "importance": {
+    "estimate": {
+      "sub_type": 0.5949,
+      "category": 0.5261,
+      "weekday": 0.0,
+      "hour": 0.0
+    },
+    "risk": {
+      "sub_type": 0.1488,
+      "weekday": 0.0228,
+      "category": 0.0101,
+      "hour": 0.0078
+    }
+  },
+  "offline": {
+    "mae": 5.6555,
+    "pr_auc": 0.3971
+  }
+}
