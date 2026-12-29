@@ -7,7 +7,7 @@ A civic complaint platform. Citizens report problems such as potholes and broken
 | Phase | State |
 |---|---|
 | 1. Foundation | Built |
-| 2. Accounts and permissions | Not started |
+| 2. Accounts and permissions | Built |
 | 3. Reporting | Not started |
 | 4. Workflow | Not started |
 | 5. Model training | Not started |
@@ -15,7 +15,13 @@ A civic complaint platform. Citizens report problems such as potholes and broken
 | 7. Dashboard | Not started |
 | 8. Deployment | Not started |
 
-So far the project has a Django API with an email-based user model, a PostgreSQL connection, a health check, a React page that shows the connection status, and automated tests.
+## Features so far
+
+- Sign-up, login, logout and password reset by email
+- Three roles: citizen, officer and admin. Public sign-up always creates a citizen
+- Admins manage departments and officer accounts. A new officer gets a link to choose a password
+- Repeated failed logins are blocked for 15 minutes
+- Every API address is private unless it is explicitly made public
 
 ## Architecture
 
@@ -28,7 +34,7 @@ React + TypeScript  ->  Django REST API  ->  PostgreSQL
 | Folder | Contents |
 |---|---|
 | `backend/config/` | Settings, URLs, health check |
-| `backend/accounts/` | User model |
+| `backend/accounts/` | Users, roles, departments, sign-in |
 | `backend/tests/` | Backend tests |
 | `frontend/src/` | React application and tests |
 | `docs/` | Design documents |
@@ -80,8 +86,11 @@ cd backend
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 .venv\Scripts\python manage.py migrate
+.venv\Scripts\python manage.py createsuperuser
 .venv\Scripts\python manage.py runserver
 ```
+
+`createsuperuser` makes the first admin. In development, emails such as password reset links are printed in this terminal.
 
 ### 4. Start the frontend
 
@@ -93,7 +102,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:5173. The page should say "Server and database are connected."
+Open http://localhost:5173 and log in as the admin, or create a citizen account.
 
 ## Tests
 
