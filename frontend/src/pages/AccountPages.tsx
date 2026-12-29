@@ -1,10 +1,10 @@
 import { Camera, CircleCheck, Route } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { type ReactNode, useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 
 import { api, type User } from '../api'
 import { useAuth } from '../auth'
-import { Field, Form, PasswordField } from '../ui'
+import { ErrorMessage, Field, Form, PasswordField, usePageTitle } from '../ui'
 
 const steps = [
   [Camera, 'Report it', 'Add a photo and drop a pin on the map.'],
@@ -13,6 +13,7 @@ const steps = [
 ] as const
 
 function AccountPage({ title, children }: { title: string; children: ReactNode }) {
+  usePageTitle(title)
   return (
     <div className="mx-auto grid max-w-4xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-lg md:grid-cols-2">
       <aside className="bg-brand-900 p-8 text-white max-md:order-last md:p-10">
@@ -35,9 +36,10 @@ function AccountPage({ title, children }: { title: string; children: ReactNode }
 }
 
 export function Login() {
-  const { setUser } = useAuth()
+  const { expired, setUser } = useAuth()
   return (
     <AccountPage title="Log in">
+      {expired && <p role="status" className="rounded-lg bg-amber-100 p-3 text-amber-900">Your session has ended. Log in again to continue.</p>}
       <Form
         submitLabel="Log in"
         onSubmit={async (values) =>
@@ -99,11 +101,28 @@ export function ForgotPassword() {
 }
 
 export function ResetPassword() {
-  const { uid, token } = useParams()
+  const { pathname, hash } = useLocation()
+  const navigate = useNavigate()
+  const { refresh } = useAuth()
+  const [link, setLink] = useState('')
   const [message, setMessage] = useState('')
+  // The link ends in #uid/token. Browsers keep that part to themselves, so it never reaches a
+  // server log. It is also taken out of the address bar and the history once it has been read.
+  if (hash && hash !== link) {
+    setLink(hash)
+    setMessage('')
+  }
+  useEffect(() => { if (hash) void navigate(pathname, { replace: true }) }, [hash, navigate, pathname])
+  const [uid, token] = link.slice(1).split('/')
+
   return (
     <AccountPage title="Choose a new password">
-      {message ? (
+      {!token ? (
+        <>
+          <ErrorMessage>This link is not complete. Open it from the email again.</ErrorMessage>
+          <p><Link className="link" to="/forgot-password">Ask for a new link</Link></p>
+        </>
+      ) : message ? (
         <p role="status">
           {message} <Link className="link" to="/login">Log in</Link>
         </p>
@@ -113,6 +132,8 @@ export function ResetPassword() {
           onSubmit={async ({ password }) => {
             const data = { uid, token, password }
             setMessage((await api<{ detail: string }>('auth/password-reset/confirm/', 'POST', data)).detail)
+            // A new password ends every session of that person, perhaps this one too.
+            await refresh().catch(() => {})
           }}
         >
           <PasswordField label="New password" name="password" autoComplete="new-password" minLength={8} required />

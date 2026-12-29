@@ -11,7 +11,11 @@ export type Officer = {
   is_demo: boolean
   /** Complaints being worked on now. Only in the list of officers. */
   active_work: number | null
+  /** Proofs that an admin has not approved or returned yet. Only in the list of officers. */
+  proofs_waiting: number | null
 }
+export type CategoryDepartment = { id: number; name: string; department: number }
+export type StaffChange = { id: number; admin: string; note: string; created_at: string }
 
 export type Status =
   | 'SUBMITTED' | 'UNDER_REVIEW' | 'VERIFIED' | 'REJECTED'
@@ -84,7 +88,7 @@ export type DashboardData = {
     waiting_seconds: number
     is_late: boolean
   }[]
-  workload: { id: number; name: string; department_name: string; active: number }[]
+  workload: { id: number; name: string; department_name: string; active: number; is_active: boolean }[]
   work_limit: number
   demo: number
 }
@@ -106,11 +110,19 @@ function csrfToken() {
 // Django REST Framework returns {detail: "..."} or {field: ["...", "..."]}.
 function errorMessage(body: unknown) {
   if (body && typeof body === 'object') {
-    const messages = Object.values(body).flat().filter((value) => typeof value === 'string')
-    if (messages.length) return messages.join(' ')
+    const messages = Object.entries(body).flatMap(([field, value]) =>
+      [value].flat().filter((text) => typeof text === 'string').map((text) => {
+        // "This field may not be blank." means nothing unless the field is named.
+        const name = field.charAt(0).toUpperCase() + field.slice(1).replaceAll('_', ' ')
+        return /\bthis (field|value)\b/i.test(text) ? `${name}: ${text}` : text
+      }))
+    if (messages.length) return [...new Set(messages)].join(' ')
   }
   return 'Something went wrong. Please try again.'
 }
+
+/** Called after any 403, which may mean that the session has ended. Set by App. */
+export const session = { refused: () => {} }
 
 export async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
   const headers: Record<string, string> = {}
@@ -124,6 +136,7 @@ export async function api<T>(path: string, method = 'GET', data?: unknown): Prom
     body: isForm ? data : data === undefined ? undefined : JSON.stringify(data),
   })
   const body: unknown = response.status === 204 ? null : await response.json().catch(() => null)
+  if (response.status === 403) session.refused()
   if (!response.ok) throw new ApiError(response.status, errorMessage(body))
   return body as T
 }

@@ -6,7 +6,7 @@ import { api, ApiError, type Complaint, type Status } from '../api'
 import { CategoryIcon, DemoBadge, OverdueBadge, PriorityMark, StatusBadge } from '../badges'
 import ComplaintMap from '../ComplaintMap'
 import { showDuration, showTime, statusNames } from '../format'
-import { ErrorMessage, Loading } from '../ui'
+import { ErrorMessage, Loading, usePageTitle } from '../ui'
 import ComplaintActions from './ComplaintActions'
 import PredictionPanel from './PredictionPanel'
 
@@ -19,6 +19,7 @@ const photoGroups = [
 const eventNames: Record<string, string> = {
   reassign: 'Reassigned',
   'auto-assign': 'Assigned automatically',
+  'hand-over': 'Back in the queue',
   'change-priority': 'Priority changed',
   'add-note': 'Note',
   'return-proof': 'Proof returned',
@@ -103,7 +104,7 @@ function Photos({ complaint }: { complaint: Complaint }) {
         onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close() }}
       >
         {large && <img className="max-h-[88vh] rounded-2xl" src={large.src} alt={`${large.alt}, enlarged`} />}
-        <button className="absolute top-3 right-3 grid size-10 place-items-center rounded-full bg-white shadow-lg" aria-label="Close photo" onClick={() => viewer.current?.close()}>
+        <button className="absolute top-3 right-3 grid focus-visible:-outline-offset-4 size-10 place-items-center rounded-full bg-white shadow-lg" aria-label="Close photo" onClick={() => viewer.current?.close()}>
           <X size={20} aria-hidden />
         </button>
       </dialog>
@@ -188,7 +189,9 @@ export default function ComplaintDetail() {
   const { id } = useParams()
   const [complaint, setComplaint] = useState<Complaint | null>(null)
   const [error, setError] = useState('')
+  // Counts up, so that two changes in a row show two messages. Zero hides it.
   const [saved, setSaved] = useState(0)
+  usePageTitle(complaint?.title ?? 'Complaint')
 
   useEffect(() => {
     let current = true
@@ -201,6 +204,12 @@ export default function ComplaintDetail() {
       })
     return () => { current = false }
   }, [id])
+
+  useEffect(() => {
+    if (!saved) return
+    const timer = setTimeout(() => setSaved(0), 5000)
+    return () => clearTimeout(timer)
+  }, [saved])
 
   if (error) return <ErrorMessage>{error}</ErrorMessage>
   if (!complaint) return <Loading rows={4} />
@@ -257,11 +266,11 @@ export default function ComplaintDetail() {
           </section>
         </div>
       </div>
-      {saved > 0 && (
-        <p key={saved} role="status" className="pointer-events-none fixed inset-x-4 bottom-6 z-[1200] mx-auto flex w-fit animate-toast items-center gap-2 rounded-xl bg-brand-900 px-5 py-3 font-medium text-white shadow-xl">
+      <div role="status">
+        {saved > 0 && <p key={saved} className="pointer-events-none fixed inset-x-4 bottom-6 z-[1200] mx-auto flex w-fit animate-toast items-center gap-2 rounded-xl bg-brand-900 px-5 py-3 font-medium text-white shadow-xl">
           <Check size={20} aria-hidden className="text-signal-300" />Saved. Status: {statusNames[complaint.status]}
-        </p>
-      )}
+        </p>}
+      </div>
     </article>
   )
 }

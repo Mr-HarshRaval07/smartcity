@@ -1,16 +1,17 @@
 import { Building2, Info, LogOut, Plus } from 'lucide-react'
-import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
+import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
 
-import { api, type Role, type User } from './api'
+import { api, type Role, session, type User } from './api'
 import { AuthContext, useAuth } from './auth'
+import ErrorBoundary from './ErrorBoundary'
 import logo from './logo.svg'
 import { ForgotPassword, Login, ResetPassword, SignUp } from './pages/AccountPages'
 import ComplaintDetail from './pages/ComplaintDetail'
 import ComplaintList from './pages/ComplaintList'
 import ManageStaff from './pages/ManageStaff'
 import ReportComplaint from './pages/ReportComplaint'
-import { ErrorMessage, Loading } from './ui'
+import { ErrorMessage, Loading, usePageTitle } from './ui'
 
 // Loaded only for admins, because the chart library is large.
 const Dashboard = lazy(() => import('./pages/Dashboard'))
@@ -26,9 +27,17 @@ const navStyle = ({ isActive }: { isActive: boolean }) =>
 
 const roleNames: Record<Role, string> = { CITIZEN: 'Citizen', OFFICER: 'Officer', ADMIN: 'Admin' }
 
+function ToLogin() {
+  const { expired } = useAuth()
+  const { pathname } = useLocation()
+  // After an expired session, logging in returns to the same page. After logging out, it does not.
+  return <Navigate to="/login" replace state={expired ? { from: pathname } : null} />
+}
+
 function Home() {
   const { user } = useAuth()
-  if (!user) return <Navigate to="/login" replace />
+  usePageTitle(user?.role === 'ADMIN' ? 'Dashboard' : 'Complaints')
+  if (!user) return <ToLogin />
   return (
     <div className="space-y-8">
       <section className="relative overflow-hidden rounded-3xl bg-brand-900 p-6 text-white sm:p-8">
@@ -49,7 +58,9 @@ function Home() {
           This is a shared demo account. Photos you add are replaced with a placeholder, and other visitors can read what you type.
         </p>
       )}
-      {user.role === 'ADMIN' && <Suspense fallback={<Loading />}><Dashboard /></Suspense>}
+      {user.role === 'ADMIN' && (
+        <ErrorBoundary><Suspense fallback={<Loading />}><Dashboard /></Suspense></ErrorBoundary>
+      )}
       <ComplaintList />
     </div>
   )
@@ -58,15 +69,22 @@ function Home() {
 /** Hides pages for convenience only. The server checks every request itself. */
 function Only({ role, children }: { role: Role; children: ReactNode }) {
   const { user } = useAuth()
-  return user?.role === role ? children : <Navigate to="/" replace />
+  if (!user) return <ToLogin />
+  return user.role === role ? children : <Navigate to="/" replace />
 }
 
 function SignedIn({ children }: { children: ReactNode }) {
-  return useAuth().user ? children : <Navigate to="/login" replace />
+  return useAuth().user ? children : <ToLogin />
 }
 
 function SignedOut({ children }: { children: ReactNode }) {
-  return useAuth().user ? <Navigate to="/" replace /> : children
+  const from = (useLocation().state as { from?: string } | null)?.from
+  return useAuth().user ? <Navigate to={from ?? '/'} replace /> : children
+}
+
+function NotFound() {
+  usePageTitle('Page not found')
+  return <p className="card p-8 text-center">Page not found. <Link className="link" to="/">Go to the start</Link></p>
 }
 
 function Header() {
@@ -116,42 +134,69 @@ function Header() {
 }
 
 export default function App() {
-  const [user, setUser] = useState<User | null>(null)
+  const [{ user, expired }, setSession] = useState<{ user: User | null; expired: boolean }>({ user: null, expired: false })
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
 
   const { pathname } = useLocation()
 
-  // A new page starts at the top, not where the last one was left.
-  useEffect(() => { document.documentElement.scrollTop = 0 }, [pathname])
+  const main = useRef<HTMLElement>(null)
+  const lastPath = useRef(pathname)
 
+  // A new page starts at the top, for the eye and for the keyboard and screen reader.
   useEffect(() => {
-    api<{ user: User | null }>('auth/me/')
-      .then((data) => {
-        setUser(data.user)
-        setState('ready')
-      })
-      .catch(() => setState('failed'))
+    if (lastPath.current === pathname) return
+    lastPath.current = pathname
+    document.documentElement.scrollTop = 0
+    main.current?.focus({ preventScroll: true })
+  }, [pathname])
+
+  const setUser = useCallback((user: User | null) => setSession({ user, expired: false }), [])
+
+  const refresh = useCallback(async () => {
+    const { user: now } = await api<{ user: User | null }>('auth/me/')
+    setSession((old) => {
+      if (now?.id === old.user?.id) return old
+      return { user: now, expired: !now }
+    })
   }, [])
 
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state changes only after the request
+    refresh().then(() => setState('ready')).catch(() => setState('failed'))
+    // Any refused request leads to one question to the server, which is never itself refused.
+    // So an ended session is noticed on every page, and this cannot repeat forever.
+    const check = () => { refresh().catch(() => {}) }
+    // Someone may have logged out, or in as someone else, in another tab.
+    const onReturn = () => { if (document.visibilityState === 'visible') check() }
+    session.refused = check
+    document.addEventListener('visibilitychange', onReturn)
+    return () => {
+      session.refused = () => {}
+      document.removeEventListener('visibilitychange', onReturn)
+    }
+  }, [refresh])
+
+  const auth = useMemo(() => ({ user, expired, setUser, refresh }), [user, expired, setUser, refresh])
+
   return (
-    <AuthContext value={{ user, setUser }}>
+    <AuthContext value={auth}>
       <div className="min-h-screen">
         <Header />
-        <main key={pathname} className="mx-auto max-w-6xl animate-rise px-4 py-6 sm:py-10">
+        <main key={pathname} ref={main} tabIndex={-1} className="mx-auto outline-none max-w-6xl animate-rise px-4 py-6 sm:py-10">
           {state === 'loading' && <Loading />}
           {state === 'failed' && <ErrorMessage>The server is not available. Please try again later.</ErrorMessage>}
           {state === 'ready' && (
-            <Routes>
+            <ErrorBoundary><Routes>
               <Route path="/" element={<Home />} />
               <Route path="/login" element={<SignedOut><Login /></SignedOut>} />
               <Route path="/sign-up" element={<SignedOut><SignUp /></SignedOut>} />
               <Route path="/forgot-password" element={<ForgotPassword />} />
-              <Route path="/reset-password/:uid/:token" element={<ResetPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/staff" element={<Only role="ADMIN"><ManageStaff /></Only>} />
               <Route path="/report" element={<Only role="CITIZEN"><ReportComplaint /></Only>} />
               <Route path="/complaints/:id" element={<SignedIn><ComplaintDetail /></SignedIn>} />
-              <Route path="*" element={<p className="card p-8 text-center">Page not found. <Link className="link" to="/">Go to the start</Link></p>} />
-            </Routes>
+              <Route path="*" element={<NotFound />} />
+            </Routes></ErrorBoundary>
           )}
         </main>
       </div>

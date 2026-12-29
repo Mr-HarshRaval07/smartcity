@@ -1,12 +1,12 @@
 import { CircleCheck, FolderOpen, Hourglass, type LucideIcon, TimerOff } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 import { api, type DashboardData } from '../api'
 import { PriorityMark } from '../badges'
 import { riskNames, showDuration } from '../format'
-import { ErrorMessage, Loading } from '../ui'
+import { Button, ErrorMessage, Loading } from '../ui'
 
 function showList() {
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -58,7 +58,26 @@ function CategoryChart({ rows }: { rows: DashboardData['open_by_category'] }) {
   )
 }
 
-function Queue({ rows }: { rows: DashboardData['queue'] }) {
+function Queue({ rows, onChange }: { rows: DashboardData['queue']; onChange: () => Promise<void> }) {
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function assignNow() {
+    setBusy(true)
+    setMessage('')
+    try {
+      const { failed, queue } = await api<{ failed: number; queue: object[] }>('admin/queue/retry/', 'POST')
+      await onChange()
+      if (failed) setMessage('Automatic assignment failed. Open a complaint to assign it by hand. The server log has the reason.')
+      else if (queue.length) setMessage('No officer has a free place for the complaints that are left.')
+      else setMessage('Every complaint now has an officer.')
+    } catch (problem) {
+      setMessage((problem as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="card min-w-0 p-5">
       <h3 className="font-bold">Waiting for an officer ({rows.length})</h3>
@@ -81,6 +100,8 @@ function Queue({ rows }: { rows: DashboardData['queue'] }) {
           </li>
         ))}
       </ol>
+      {rows.length > 0 && <Button look="quiet" disabled={busy} onClick={assignNow}>Assign now</Button>}
+      <p role="status" className="mt-2 text-sm">{message}</p>
       {rows.length > 8 && <p className="mt-2 text-sm">And {rows.length - 8} more. Choose the status Verified below to see them all.</p>}
     </div>
   )
@@ -98,7 +119,7 @@ function Workload({ officers, limit }: { officers: DashboardData['workload']; li
           <li key={officer.id} className="flex items-center justify-between gap-3 pr-2 text-sm">
             <span className="min-w-0">
               <span className="block font-medium break-words">{officer.name}</span>
-              <span className="text-slate-600">{officer.department_name}</span>
+              <span className="text-slate-600">{officer.department_name}{!officer.is_active && ' · Deactivated, hand over on the Staff page'}</span>
             </span>
             <span className="flex shrink-0 items-center gap-2 font-bold tabular-nums">
               <span aria-hidden className="flex gap-1">
@@ -123,9 +144,11 @@ export default function Dashboard() {
   const [data, setData] = useState<DashboardData | null>(null)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    api<DashboardData>('admin/dashboard/').then(setData).catch((problem: Error) => setError(problem.message))
-  }, [])
+  const load = useCallback(
+    () => api<DashboardData>('admin/dashboard/').then(setData).catch((problem: Error) => setError(problem.message)),
+    [],
+  )
+  useEffect(() => { void load() }, [load])
 
   if (error) return <ErrorMessage>{error}</ErrorMessage>
   if (!data) return <Loading />
@@ -148,7 +171,7 @@ export default function Dashboard() {
         <Tile label="Median time to resolve" value={median === null ? 'None yet' : showDuration(median)} icon={Hourglass} />
       </dl>
       <div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
-        <Queue rows={data.queue} />
+        <Queue rows={data.queue} onChange={load} />
         <Workload officers={data.workload} limit={data.work_limit} />
       </div>
       <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">

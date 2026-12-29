@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router'
 
 import { api, type Category } from '../api'
 import ComplaintMap, { type Position } from '../ComplaintMap'
-import { Button, ErrorMessage, Field, Form, PhotoField, Select, TextArea } from '../ui'
+import { Button, ErrorMessage, Field, Form, PhotoField, Select, TextArea, usePageTitle } from '../ui'
 
 function Part({ number, title, children }: { number: number; title: string; children: ReactNode }) {
   return (
@@ -20,6 +20,7 @@ function Part({ number, title, children }: { number: number; title: string; chil
 
 export default function ReportComplaint() {
   const navigate = useNavigate()
+  usePageTitle('Report a problem')
   const [categories, setCategories] = useState<Category[]>([])
   const [category, setCategory] = useState('')
   const [position, setPosition] = useState<Position | null>(null)

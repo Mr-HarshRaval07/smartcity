@@ -1,6 +1,10 @@
 import { CircleAlert, Eye, EyeOff, ImagePlus, LoaderCircle } from 'lucide-react'
 import { type ComponentProps, type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 
+export function usePageTitle(title: string) {
+  useEffect(() => { document.title = `${title} · SmartCity` }, [title])
+}
+
 const labelStyle = 'block text-sm font-semibold text-slate-800'
 
 export function Field({ label, ...props }: { label: string } & ComponentProps<'input'>) {
@@ -68,7 +72,7 @@ export function PhotoField({ label, required }: { label: string; required?: bool
     <div>
       <label className={labelStyle}>
         {label}
-        <span className="relative mt-1.5 flex flex-col items-center gap-1 rounded-xl border-2 border-dashed border-slate-400 bg-slate-50 px-4 py-6 text-center font-normal transition focus-within:border-brand-600 focus-within:ring-4 focus-within:ring-brand-100 hover:border-brand-600 hover:bg-brand-50">
+        <span className="relative mt-1.5 flex flex-col items-center gap-1 rounded-xl border-2 border-dashed border-slate-400 bg-slate-50 px-4 py-6 text-center font-normal transition focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600 hover:border-brand-600 hover:bg-brand-50">
           <ImagePlus size={26} aria-hidden className="text-brand-700" />
           <span aria-hidden>Choose photos or drop them here</span>
           <input
@@ -83,14 +87,15 @@ export function PhotoField({ label, required }: { label: string; required?: bool
           />
         </span>
       </label>
-      {previews.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2" role="status">
+      {/* Always present, because screen readers only announce changes inside an existing area. */}
+      <div role="status">
+        {previews.length > 0 && <div className="mt-3 flex flex-wrap gap-2">
           {previews.map((url, index) => (
             <img key={url} src={url} alt={`Chosen photo ${index + 1}`} className="size-20 rounded-lg border border-slate-300 object-cover" />
           ))}
           <span className="self-end text-sm text-slate-600">{previews.length} chosen</span>
-        </div>
-      )}
+        </div>}
+      </div>
     </div>
   )
 }
