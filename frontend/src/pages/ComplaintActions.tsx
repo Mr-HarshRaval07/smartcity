@@ -26,7 +26,9 @@ function OfficerSelect({ complaint }: { complaint: Complaint }) {
   if (error) return <ErrorMessage>{error}</ErrorMessage>
   const { department, officer: current } = complaint.admin!
   const choices = officers?.filter(
-    (officer) => officer.is_active && officer.department === department.id && officer.id !== current?.id,
+    (officer) =>
+      officer.is_active && officer.is_demo === complaint.is_demo &&
+      officer.department === department.id && officer.id !== current?.id,
   )
   return (
     <>

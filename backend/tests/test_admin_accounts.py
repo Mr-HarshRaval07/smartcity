@@ -84,3 +84,17 @@ def test_department_names_are_unique_and_cannot_close_with_active_officers(as_ad
     officer.is_active = False
     officer.save()
     assert as_admin.patch(address, {"is_active": False}, format="json").status_code == 200
+
+
+def test_officer_cannot_be_reactivated_into_a_closed_department(as_admin, officer):
+    address = f"/api/admin/officers/{officer.pk}/"
+    as_admin.patch(address, {"is_active": False})
+    Department.objects.filter(pk=officer.department_id).update(is_active=False)
+
+    response = as_admin.patch(address, {"is_active": True})
+    assert response.status_code == 400
+    assert response.json() == {"is_active": ["Reopen the department or move the officer first."]}
+
+    open_department = Department.objects.create(name="Lighting")
+    both = {"is_active": True, "department": open_department.pk}
+    assert as_admin.patch(address, both).status_code == 200

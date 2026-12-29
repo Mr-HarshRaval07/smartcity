@@ -8,6 +8,7 @@ export type Officer = {
   department: number
   department_name: string
   is_active: boolean
+  is_demo: boolean
 }
 
 export type Status =

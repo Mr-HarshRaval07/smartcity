@@ -123,6 +123,14 @@ class OfficerSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError("Reassign this officer's open complaints first.")
         return value
 
+    def validate(self, data):
+        department = data.get("department") or self.instance.department
+        if data.get("is_active") and not department.is_active:
+            raise serializers.ValidationError(
+                {"is_active": ["Reopen the department or move the officer first."]}
+            )
+        return data
+
     def create(self, data):
         # No password: the officer chooses one from the emailed link.
         return User.objects.create_user(**data, role=Role.OFFICER)

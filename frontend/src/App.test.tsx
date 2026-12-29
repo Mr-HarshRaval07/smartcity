@@ -68,19 +68,24 @@ test.each(['CITIZEN', 'OFFICER'])('a %s cannot open the staff page', async (role
   expect(screen.queryByText('Officers and departments')).toBeNull()
 })
 
-test('an admin sees officers and only open departments can be chosen', async () => {
-  open('/staff', {
+test('an admin sees officers and only open departments can be chosen, then moves one', async () => {
+  const fetchMock = open('/staff', {
     'GET /api/auth/me/': { body: { user: { ...person, role: 'ADMIN' } } },
+    'PATCH /api/admin/officers/5/': { body: {} },
     'GET /api/admin/departments/': {
-      body: [{ id: 1, name: 'Roads', is_active: true }, { id: 2, name: 'Old', is_active: false }],
+      body: [{ id: 1, name: 'Roads', is_active: true }, { id: 3, name: 'Water', is_active: true }, { id: 2, name: 'Old', is_active: false }],
     },
     'GET /api/admin/officers/': {
-      body: [{ id: 5, name: 'Ravi', email: 'r@example.com', department: 1, department_name: 'Roads', is_active: true }],
+      body: [{ id: 5, name: 'Ravi', email: 'r@example.com', department: 1, department_name: 'Roads', is_active: true, is_demo: true }],
     },
   })
   expect(await screen.findByRole('button', { name: 'Deactivate Ravi' })).toBeTruthy()
-  expect(screen.getByRole('option', { name: 'Roads' })).toBeTruthy()
+  expect(screen.getAllByRole('option', { name: 'Roads' })).toHaveLength(2)
   expect(screen.queryByRole('option', { name: 'Old' })).toBeNull()
+  fireEvent.change(screen.getByLabelText('Department of Ravi'), { target: { value: '3' } })
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+    '/api/admin/officers/5/', expect.objectContaining({ method: 'PATCH', body: '{"department":3}' }),
+  ))
 })
 
 test('a server failure is explained', async () => {
@@ -157,12 +162,12 @@ test('someone else’s complaint is not found, and officers cannot report', asyn
 test('an admin assigns only active officers from the right department', async () => {
   const admin = { citizen: 'Asha', citizen_email: 'a@example.com', department: { id: 1, name: 'Roads' }, officer: null, prediction: null }
   const verified = { ...complaint, status: 'VERIFIED', priority: 'HIGH', actions: ['assign', 'change-priority'], admin }
-  const officer = { id: 5, name: 'Ravi', email: 'r@example.com', department: 1, department_name: 'Roads', is_active: true }
+  const officer = { id: 5, name: 'Ravi', email: 'r@example.com', department: 1, department_name: 'Roads', is_active: true, is_demo: true }
   const fetchMock = open('/complaints/7', {
     'GET /api/auth/me/': { body: { user: { ...person, role: 'ADMIN' } } },
     'GET /api/complaints/7/': { body: verified },
     'GET /api/admin/officers/': {
-      body: [officer, { ...officer, id: 6, name: 'Gone', is_active: false }, { ...officer, id: 8, name: 'Water', department: 2 }],
+      body: [officer, { ...officer, id: 6, name: 'Gone', is_active: false }, { ...officer, id: 8, name: 'Water', department: 2 }, { ...officer, id: 9, name: 'Real', is_demo: false }],
     },
     'POST /api/complaints/7/assign/': {
       body: {
@@ -175,6 +180,7 @@ test('an admin assigns only active officers from the right department', async ()
   expect(screen.getByText('No estimate available.')).toBeTruthy()
   expect(screen.queryByRole('option', { name: 'Gone' })).toBeNull()
   expect(screen.queryByRole('option', { name: 'Water' })).toBeNull()
+  expect(screen.queryByRole('option', { name: 'Real' })).toBeNull()
   fireEvent.change(screen.getByLabelText('Officer from Roads'), { target: { value: '5' } })
   fireEvent.submit(screen.getByRole('button', { name: 'Assign' }).closest('form')!)
   expect(await screen.findByText('Overdue by 2 hours')).toBeTruthy()

@@ -35,6 +35,7 @@ export default function ManageStaff() {
       await load()
     } catch (problem) {
       setError((problem as Error).message)
+      document.documentElement.scrollTop = 0 // The message is at the top.
     }
   }
 
@@ -54,18 +55,32 @@ export default function ManageStaff() {
             {officers.map((officer) => (
               <li key={officer.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <span>
-                  <strong>{officer.name}</strong> <span className="badge ml-1 bg-brand-50 text-brand-800">{officer.department_name}</span>
+                  <strong>{officer.name}</strong>
                   <br />
                   <span className="text-sm break-all text-slate-600">{officer.email}{!officer.is_active && ' · Deactivated'}</span>
                 </span>
-                <Button
-                  look="quiet"
-                  disabled={isDemo}
-                  aria-label={`${officer.is_active ? 'Deactivate' : 'Reactivate'} ${officer.name}`}
-                  onClick={() => update(`admin/officers/${officer.id}/`, { is_active: !officer.is_active })}
-                >
-                  {officer.is_active ? 'Deactivate' : 'Reactivate'}
-                </Button>
+                <span className="flex flex-wrap items-center gap-2">
+                  <select
+                    className="control w-auto py-2 text-sm"
+                    style={{ marginTop: 0 }}
+                    aria-label={`Department of ${officer.name}`}
+                    disabled={isDemo}
+                    value={officer.department}
+                    onChange={(event) => update(`admin/officers/${officer.id}/`, { department: Number(event.target.value) })}
+                  >
+                    {departments
+                      .filter((department) => department.is_active || department.id === officer.department)
+                      .map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+                  </select>
+                  <Button
+                    look="quiet"
+                    disabled={isDemo}
+                    aria-label={`${officer.is_active ? 'Deactivate' : 'Reactivate'} ${officer.name}`}
+                    onClick={() => update(`admin/officers/${officer.id}/`, { is_active: !officer.is_active })}
+                  >
+                    {officer.is_active ? 'Deactivate' : 'Reactivate'}
+                  </Button>
+                </span>
               </li>
             ))}
           </ul>
