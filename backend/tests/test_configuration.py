@@ -29,8 +29,24 @@ def test_app_refuses_to_start_without_required_setting(name):
     assert f"Set the {name} environment variable" in result.stderr
 
 
-def test_debug_is_off_unless_asked_for_and_rejects_typos():
-    assert run_check(DEBUG="").returncode == 0
+PRODUCTION = {
+    "DEBUG": "",
+    "FRONTEND_URL": "https://smartcity.example",
+    "EMAIL_HOST": "smtp.example",
+    "EMAIL_HOST_USER": "user",
+    "EMAIL_HOST_PASSWORD": "unused",
+    "DEFAULT_FROM_EMAIL": "noreply@smartcity.example",
+}
+
+
+def test_production_needs_email_settings():
+    assert run_check(**PRODUCTION).returncode == 0
+    result = run_check(**{**PRODUCTION, "EMAIL_HOST": ""})
+    assert result.returncode != 0
+    assert "Set the EMAIL_HOST environment variable" in result.stderr
+
+
+def test_debug_rejects_typos():
     result = run_check(DEBUG="ture")
     assert result.returncode != 0
     assert "DEBUG must be true or false" in result.stderr

@@ -46,6 +46,13 @@ DATABASES = {
         "OPTIONS": {"connect_timeout": 5},
     }
 }
+# Login limits live in the database so every server process shares them.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "django_cache",
+    }
+}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "accounts.User"
@@ -64,7 +71,25 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_THROTTLE_RATES": {"register": "10/hour", "password-reset": "10/hour"},
+    # How many proxies in front of the app may report the visitor's address. Zero trusts none.
+    "NUM_PROXIES": int(env.optional("TRUSTED_PROXIES", "0")),
 }
+
+# Emails are printed in the terminal in development and sent by SMTP otherwise.
+if DEBUG:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+    FRONTEND_URL = env.optional("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+else:
+    FRONTEND_URL = env.required("FRONTEND_URL").rstrip("/")
+    EMAIL_HOST = env.required("EMAIL_HOST")
+    EMAIL_PORT = int(env.optional("EMAIL_PORT", "587"))
+    EMAIL_HOST_USER = env.required("EMAIL_HOST_USER")
+    EMAIL_HOST_PASSWORD = env.required("EMAIL_HOST_PASSWORD")
+    EMAIL_USE_TLS = True
+    EMAIL_TIMEOUT = 10
+    DEFAULT_FROM_EMAIL = env.required("DEFAULT_FROM_EMAIL")
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
 
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG

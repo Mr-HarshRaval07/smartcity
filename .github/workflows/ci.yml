@@ -27,6 +27,7 @@ jobs:
     env:
       # Throwaway values for a database that exists only during this run.
       SECRET_KEY: ci-only-not-a-real-secret-0123456789-abcdefghijklmnop
+      DEBUG: "true"
       DB_NAME: ci
       DB_USER: ci
       DB_PASSWORD: ci-throwaway
