@@ -89,9 +89,8 @@ export default function ComplaintActions({ complaint, onChange }: {
       <div className="divide-y divide-slate-200">
         {offered.map(([action, { label, inputs }], index) => {
           const form = (
-            // The status in the key gives a fresh form after every change.
+            // A form clears itself once saved. The others stay as they are, with any text typed so far.
             <Form
-              key={`${action}-${complaint.status}`}
               submitLabel={label}
               look={action === 'reject' || action === 'return-proof' ? 'danger' : 'primary'}
               onSubmit={async (_, data) => {
@@ -107,7 +106,7 @@ export default function ComplaintActions({ complaint, onChange }: {
           if (index === 0) return <div key={action} className="p-5 pt-3">{form}</div>
           // The other choices stay folded, so the main one is clear.
           return (
-            <details key={`${action}-${complaint.status}`} className="group">
+            <details key={action} className="group">
               <summary className="flex items-center justify-between px-5 py-3.5 font-semibold transition hover:bg-slate-50">
                 {label}<ChevronDown size={18} aria-hidden className="transition group-open:rotate-180" />
               </summary>

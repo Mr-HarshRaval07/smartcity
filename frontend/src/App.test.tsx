@@ -196,6 +196,22 @@ test('a refusal inside a working session keeps the person signed in', async () =
   expect(screen.getByRole('heading', { name: 'Deep pothole' })).toBeTruthy()
 })
 
+test('a note being typed survives when another step is saved', async () => {
+  open('/complaints/7', {
+    'GET /api/auth/me/': { body: { user: { ...person, role: 'OFFICER' } } },
+    'GET /api/complaints/7/': { body: { ...complaint, status: 'ASSIGNED', actions: ['start-work', 'add-note'] } },
+    'POST /api/complaints/7/start-work/': { body: { ...complaint, status: 'IN_PROGRESS', actions: ['submit-proof', 'add-note'] } },
+  })
+  const note = await screen.findByLabelText<HTMLTextAreaElement>('Note (staff only)')
+  note.closest('details')!.open = true
+  fireEvent.change(note, { target: { value: 'Waiting for asphalt.' } })
+  fireEvent.submit(screen.getByRole('button', { name: 'Start work' }).closest('form')!)
+  await screen.findByText('Saved. Status: In progress')
+  const after = screen.getByLabelText<HTMLTextAreaElement>('Note (staff only)')
+  expect(after.value).toBe('Waiting for asphalt.')
+  expect(after.closest('details')!.open).toBe(true)
+})
+
 test('logging in as someone else in another tab is noticed on return', async () => {
   const replies: Record<string, Reply> = {
     'GET /api/auth/me/': { body: { user: { ...person, role: 'CITIZEN' } } },
