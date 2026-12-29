@@ -131,6 +131,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npm run test:e2e
+      - name: Show the page and the server log if something failed
+        if: failure()
+        run: |
+          cat .e2e-results/*/error-context.md
+          tail -n 60 .e2e/server.log
 
   image:
     runs-on: ubuntu-latest

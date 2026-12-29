@@ -10,11 +10,15 @@ export default defineConfig({
   workers: 1,
   timeout: 90_000,
   expect: { timeout: 10_000 },
+  reporter: 'list',
   use: {
     baseURL: 'http://localhost:8123',
     // Uses the installed Chrome. In GitHub Actions, Playwright's own Chromium.
     channel: process.env.CI ? undefined : 'chrome',
     screenshot: 'only-on-failure',
+    // A stuck step fails with its line number, instead of using up the whole test's time.
+    actionTimeout: 15_000,
+    navigationTimeout: 15_000,
   },
   webServer: {
     command: `${python} e2e/serve.py`,
