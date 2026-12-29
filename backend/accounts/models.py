@@ -1,6 +1,9 @@
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 from django.db.models.functions import Lower
+from django.utils import timezone
+
+from config.append_only import AppendOnly
 
 
 class Department(models.Model):
@@ -113,3 +116,17 @@ class User(AbstractUser):
 
     def get_short_name(self):
         return self.name
+
+
+class StaffChange(AppendOnly):
+    """What an admin did to officers, departments and categories. Complaints have their own."""
+
+    admin = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    note = models.CharField(max_length=400)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["-pk"]
+
+    def __str__(self):
+        return self.note

@@ -148,6 +148,35 @@ def assign_automatically(complaint, officer, active, is_full):
     return now
 
 
+def hand_over(admin, officer):
+    """Put an officer's unfinished complaints back in the queue. Call it in a transaction.
+
+    The deadline does not change. auto_assign.py then gives them out in the usual order.
+    """
+    now = timezone.now()
+    held = officer.assignments.filter(ended_at=None).values("complaint")
+    unfinished = (Status.ASSIGNED, Status.IN_PROGRESS)
+    complaints = Complaint.objects.filter(pk__in=held, status__in=unfinished).order_by("pk")
+    count = 0
+    for complaint in complaints.select_for_update():
+        # Looked up after the lock, because the complaint may have moved while we waited.
+        if not complaint.assignments.filter(ended_at=None, officer=officer).update(ended_at=now):
+            continue
+        old_status, complaint.status = complaint.status, Status.VERIFIED
+        complaint.save()
+        StatusHistory.objects.create(
+            complaint=complaint,
+            actor=admin,
+            action="hand-over",
+            old_status=old_status,
+            new_status=complaint.status,
+            note=f"Handed over by {officer.name}",
+            created_at=now,
+        )
+        count += 1
+    return count
+
+
 def _lock(user, pk, action):
     """Lock the complaint, then check access and status using what is true now."""
     complaint = Complaint.objects.select_for_update().filter(pk=pk).first()

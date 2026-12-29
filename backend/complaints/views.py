@@ -104,7 +104,7 @@ class ActionView(ComplaintDetailView):
         return [HasRole(services.RULES[self.action].role)]
 
     def post(self, request, pk):
-        complaint = self.get_object()  # 404 before any uploaded photo is decoded.
+        self.get_object()  # 404 before any uploaded photo is decoded.
         data = {}
         if self.action in ACTION_INPUT:
             serializer = ACTION_INPUT[self.action](data=request.data)
@@ -114,7 +114,8 @@ class ActionView(ComplaintDetailView):
             data["uploads"] = request.FILES.getlist("photos")
         services.perform(request.user, pk, self.action, **data)
         if self.action in auto_assign.TRIGGERS:
-            auto_assign.fill(complaint.sub_type.category.department_id, complaint.is_demo)
+            complaint = self.get_object()  # Its category may have a new department by now.
+            auto_assign.try_fill(complaint.sub_type.category.department_id, complaint.is_demo)
         return self.retrieve(request, pk)
 
 

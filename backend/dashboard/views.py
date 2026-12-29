@@ -44,13 +44,15 @@ def queue(complaints):
 
 
 def workload(user):
-    officers = User.objects.filter(role=Role.OFFICER, is_active=True)
+    officers = User.objects.filter(role=Role.OFFICER)
     if user.is_demo:
         officers = officers.filter(is_demo=True)
+    # An inactive officer who still has work is listed, so nothing is stuck out of sight.
     officers = officers.annotate(active=auto_assign.active_work())
+    officers = officers.filter(Q(is_active=True) | Q(active__gt=0))
     return list(
         officers.order_by("-active", "department__name", "name").values(
-            "id", "name", "active", department_name=F("department__name")
+            "id", "name", "active", "is_active", department_name=F("department__name")
         )
     )
 
@@ -94,3 +96,14 @@ class DashboardView(APIView):
                 "demo": complaints.filter(is_demo=True).count(),
             }
         )
+
+
+class RetryQueueView(APIView):
+    """Try the automatic assignment again, for complaints left waiting by a failure."""
+
+    permission_classes = [IsAdmin]
+
+    def post(self, request):
+        complaints = Complaint.objects.visible_to(request.user)
+        failed = auto_assign.retry(complaints)
+        return Response({"failed": failed, "queue": queue(complaints)})

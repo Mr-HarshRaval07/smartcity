@@ -1,11 +1,15 @@
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from rest_framework import serializers
 
-from accounts.models import Department, Role, User
+from accounts.models import Department, Role, StaffChange, User
+from complaints.models import Category, Status
+
+EMAIL_TAKEN = "An account with this email already exists."
 
 
 def check_password(password, user):
@@ -18,8 +22,19 @@ def check_password(password, user):
 def check_email_is_free(email):
     email = email.strip().lower()
     if User.objects.filter(email=email).exists():
-        raise serializers.ValidationError("An account with this email already exists.")
+        raise serializers.ValidationError(EMAIL_TAKEN)
     return email
+
+
+def create_user(**fields):
+    """Two people can pass the check above at the same moment. The database stops the second."""
+    try:
+        with transaction.atomic():
+            return User.objects.create_user(**fields)
+    except IntegrityError as error:
+        if not User.objects.filter(email=fields["email"]).exists():
+            raise
+        raise serializers.ValidationError({"email": [EMAIL_TAKEN]}) from error
 
 
 class CurrentUserSerializer(serializers.ModelSerializer):
@@ -46,7 +61,7 @@ class RegisterSerializer(serializers.Serializer):
         return data
 
     def create(self, data):
-        return User.objects.create_user(**data, role=Role.CITIZEN)
+        return create_user(**data, role=Role.CITIZEN)
 
 
 class LoginSerializer(serializers.Serializer):
@@ -66,7 +81,8 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     def validate(self, data):
         try:
             pk = int(force_str(urlsafe_base64_decode(data["uid"])))
-            user = User.objects.get(pk=pk, is_active=True)
+            # Locked, so one link cannot be used twice at the same moment.
+            user = User.objects.select_for_update().get(pk=pk, is_active=True)
         except (ValueError, OverflowError, User.DoesNotExist):
             user = None
         if user is None or not default_token_generator.check_token(user, data["token"]):
@@ -92,7 +108,29 @@ class DepartmentSerializer(serializers.ModelSerializer):
     def validate_is_active(self, value):
         if self.instance and not value and self.instance.officers.filter(is_active=True).exists():
             raise serializers.ValidationError("Move or deactivate its officers first.")
+        if self.instance and not value and self.instance.categories.exists():
+            raise serializers.ValidationError("Move its complaint categories first.")
         return value
+
+
+class CategoryDepartmentSerializer(serializers.ModelSerializer):
+    department = serializers.PrimaryKeyRelatedField(
+        queryset=Department.objects.filter(is_active=True)
+    )
+
+    class Meta:
+        model = Category
+        fields = ["id", "name", "department"]
+        read_only_fields = ["name"]
+
+
+class StaffChangeSerializer(serializers.ModelSerializer):
+    admin = serializers.CharField(source="admin.name")
+
+    class Meta:
+        model = StaffChange
+        fields = ["id", "admin", "note", "created_at"]
+        read_only_fields = fields
 
 
 class OfficerSerializer(serializers.ModelSerializer):
@@ -102,6 +140,7 @@ class OfficerSerializer(serializers.ModelSerializer):
     department_name = serializers.CharField(source="department.name", read_only=True)
     # Added by the list view only. See complaints/auto_assign.py.
     active_work = serializers.IntegerField(read_only=True, default=None)
+    proofs_waiting = serializers.IntegerField(read_only=True, default=None)
 
     class Meta:
         model = User
@@ -114,6 +153,7 @@ class OfficerSerializer(serializers.ModelSerializer):
             "is_active",
             "is_demo",
             "active_work",
+            "proofs_waiting",
         ]
         read_only_fields = ["is_demo"]
         extra_kwargs = {"email": {"validators": []}}
@@ -126,13 +166,24 @@ class OfficerSerializer(serializers.ModelSerializer):
         return check_email_is_free(value)
 
     def validate_department(self, value):
-        if self.instance and value != self.instance.department:
-            open_work = self.instance.assignments.filter(ended_at=None).exclude(
-                complaint__status="RESOLVED"
-            )
-            if open_work.exists():
-                raise serializers.ValidationError("Reassign this officer's open complaints first.")
+        if self.instance and value != self.instance.department and self._open_work().exists():
+            raise serializers.ValidationError("Reassign this officer's open complaints first.")
         return value
+
+    def validate_is_active(self, value):
+        # An inactive officer cannot sign in, so their complaints would be stuck.
+        if self.instance and self.instance.is_active and not value:
+            proofs = self._open_work().filter(complaint__status=Status.RESOLUTION_SUBMITTED)
+            if proofs.exists():
+                raise serializers.ValidationError("Approve or return this officer's proof first.")
+            if self._open_work().exists():
+                raise serializers.ValidationError("Hand over this officer's open complaints first.")
+        return value
+
+    def _open_work(self):
+        return self.instance.assignments.filter(ended_at=None).exclude(
+            complaint__status=Status.RESOLVED
+        )
 
     def validate(self, data):
         department = data.get("department") or self.instance.department
@@ -144,4 +195,4 @@ class OfficerSerializer(serializers.ModelSerializer):
 
     def create(self, data):
         # No password: the officer chooses one from the emailed link.
-        return User.objects.create_user(**data, role=Role.OFFICER)
+        return create_user(**data, role=Role.OFFICER)

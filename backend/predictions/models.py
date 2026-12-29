@@ -1,7 +1,8 @@
 from django.db import models
 from django.utils import timezone
 
-from complaints.models import AppendOnly, Complaint
+from complaints.models import Complaint
+from config.append_only import AppendOnly
 
 
 class RiskLevel(models.TextChoices):

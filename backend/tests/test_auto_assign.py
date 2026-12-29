@@ -1,17 +1,20 @@
 """The assignment rules in section 4 of the specification, checked through the real API."""
 
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from io import StringIO
 
 import pytest
+from django.core.management import CommandError, call_command
 from django.db import connection, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import Department, Role, User
 from complaints import auto_assign, services
-from complaints.models import Assignment, Complaint, Status, StatusHistory
-from tests.conftest import PASSWORD, picture
+from complaints.models import Assignment, Category, Complaint, Status, StatusHistory, SubType
+from tests.conftest import PASSWORD, picture, wait_until_blocked
 
 
 def make_officer(name, department, **fields):
@@ -259,6 +262,110 @@ def test_a_failure_assigns_nothing(new, officer, roads, monkeypatch):
     assert not Assignment.objects.exists()
 
 
+def fail(*args, **kwargs):
+    raise RuntimeError("the database went away")
+
+
+def verify_while_broken(api, admin, complaint, monkeypatch):
+    with monkeypatch.context() as broken:
+        broken.setattr(auto_assign, "available_officers", fail)
+        api.force_login(admin)
+        address = f"/api/complaints/{complaint.pk}/verify/"
+        # An officer count is also read for the reply, so only the assignment may break.
+        broken.setattr(auto_assign, "place_in_queue", lambda complaint: None)
+        broken.setattr("complaints.serializers.place_in_queue", lambda complaint: None)
+        return api.post(address, {"priority": "LOW"})
+
+
+def test_a_failed_assignment_does_not_undo_or_hide_the_verification(
+    api, new, admin, officer, monkeypatch, caplog
+):
+    complaint = new()
+    response = verify_while_broken(api, admin, complaint, monkeypatch)
+    assert (response.status_code, response.json()["status"]) == (200, "VERIFIED")
+    assert "Automatic assignment failed for department" in caplog.text
+    assert "the database went away" in caplog.text
+    queue = api.get("/api/admin/dashboard/").json()["queue"]
+    assert [row["id"] for row in queue] == [complaint.pk]
+    actions = list(complaint.history.values_list("action", flat=True))
+    assert actions == ["report", "start-review", "verify"]
+
+
+def test_a_failed_assignment_can_be_retried_without_repeats(api, new, admin, officer, monkeypatch):
+    complaint = new()
+    verify_while_broken(api, admin, complaint, monkeypatch)
+    for _ in range(3):
+        assert api.post("/api/admin/queue/retry/").json() == {"failed": 0, "queue": []}
+        call_command("fill_queues", stdout=StringIO())
+    assert holder(complaint) == officer
+    assert complaint.assignments.count() == 1
+    assert complaint.history.filter(action="auto-assign").count() == 1
+
+
+def test_a_failed_assignment_can_be_done_by_hand(api, act, new, admin, officer, monkeypatch):
+    complaint = new()
+    verify_while_broken(api, admin, complaint, monkeypatch)
+    act(admin, complaint, "assign", officer=officer.pk)
+    api.post("/api/admin/queue/retry/")
+    assert complaint.assignments.count() == 1
+
+
+def test_a_retry_that_fails_again_says_so(api, new, admin, officer, monkeypatch):
+    new("LOW")
+    api.force_login(admin)
+    monkeypatch.setattr(auto_assign, "fill", fail)
+    data = api.post("/api/admin/queue/retry/").json()
+    assert (data["failed"], len(data["queue"])) == (1, 1)
+    with pytest.raises(CommandError):
+        call_command("fill_queues", stdout=StringIO())
+
+
+def test_one_broken_queue_does_not_stop_the_others(new, officer, roads, monkeypatch):
+    waiting = new("LOW")
+    other = Department.objects.create(name="Broken")
+    category = Category.objects.create(code="broken", name="Broken", department=other)
+    waiting_elsewhere = new("LOW")
+    kind = SubType.objects.create(code="broken", name="Broken", category=category)
+    Complaint.objects.filter(pk=waiting_elsewhere.pk).update(sub_type=kind)
+    real = auto_assign.fill
+    monkeypatch.setattr(
+        auto_assign, "fill", lambda pk, is_demo: fail() if pk == other.pk else real(pk, is_demo)
+    )
+    assert auto_assign.retry(Complaint.objects.all()) == 1
+    assert holder(waiting) == officer
+
+
+def test_the_demo_admin_retries_demo_complaints_only(api, new, officer, roads):
+    waiting = new("LOW")
+    demo = User.objects.create_user("d@example.com", name="Demo", role=Role.ADMIN, is_demo=True)
+    api.force_login(demo)
+    assert api.post("/api/admin/queue/retry/").json() == {"failed": 0, "queue": []}
+    assert holder(waiting) is None
+
+
+@pytest.mark.django_db(transaction=True)
+def test_many_retries_at_once_assign_once(new, admin, officer, roads):
+    second = make_officer("Second", roads)
+    items = [new("LOW") for _ in range(8)]
+
+    def retry(_):
+        try:
+            client = APIClient()
+            client.force_login(admin)
+            return client.post("/api/admin/queue/retry/").json()["failed"]
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(6) as pool:
+        assert list(pool.map(retry, range(12))) == [0] * 12
+    limit = auto_assign.WORK_LIMIT
+    assert [person.assignments.count() for person in (officer, second)] == [limit, limit]
+    given = [item for item in items if holder(item)]
+    assert len(given) == 2 * limit
+    for item in given:
+        assert item.history.filter(action="auto-assign").count() == 1
+
+
 @pytest.mark.django_db(transaction=True)
 def test_two_at_once_cannot_both_take_the_last_place(new, busy, admin, officer, roads):
     """The second verification arrives while the first assignment is not saved yet.
@@ -286,8 +393,7 @@ def test_two_at_once_cannot_both_take_the_last_place(new, busy, admin, officer, 
         fill(roads)
         assert holder(first) == officer
         thread.start()
-        thread.join(timeout=2)
-        assert thread.is_alive()  # Blocked by the lock.
+        wait_until_blocked(thread)
     thread.join()
     assert results == ["VERIFIED"]
     assert holder(second) is None

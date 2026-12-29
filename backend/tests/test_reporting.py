@@ -12,9 +12,9 @@ from complaints.models import (
     Category,
     Complaint,
     ComplaintPhoto,
-    HistoryIsPermanent,
     StatusHistory,
 )
+from config.append_only import HistoryIsPermanent
 from tests.conftest import picture
 
 

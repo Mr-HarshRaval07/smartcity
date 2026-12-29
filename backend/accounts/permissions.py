@@ -11,6 +11,13 @@ class HasRole(BasePermission):
         return request.user.is_authenticated and request.user.role == self.role
 
 
+class IsSignedOut(BasePermission):
+    message = "Log out before creating another account."
+
+    def has_permission(self, request, view):
+        return not request.user.is_authenticated
+
+
 class IsAdmin(HasRole):
     def __init__(self):
         super().__init__(Role.ADMIN)

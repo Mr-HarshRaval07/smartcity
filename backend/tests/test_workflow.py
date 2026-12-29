@@ -8,7 +8,7 @@ from django.utils import timezone
 from accounts.models import Department, Role, User
 from complaints import services
 from complaints.models import Assignment, Complaint, Status, StatusHistory
-from tests.conftest import PASSWORD, picture
+from tests.conftest import PASSWORD, picture, wait_until_blocked
 
 # Written out separately from services.RULES, straight from the specification.
 ALLOWED = {
@@ -351,13 +351,32 @@ def test_failed_proof_leaves_no_files(move, send, complaint, officer, photo_fold
     assert set(photo_folder.rglob("*.jpg")) == before
 
 
+def test_an_officer_sees_no_names_and_no_workload_of_colleagues(api, move, officer, admin):
+    complaint = move("IN_PROGRESS")
+    StatusHistory.objects.create(
+        complaint=complaint,
+        action="auto-assign",
+        new_status=complaint.status,
+        note="Assigned to Somebody automatically, with 2 active",
+    )
+    services.perform(officer, complaint.pk, "add-note", note="Road closed")
+    history = view(api, officer, complaint).json()["history"]
+    assert {event["by"] for event in history} == {"Citizen", "Admin", "Officer", "SmartCity"}
+    assert [event["note"] for event in history if event["note"]] == [
+        "Priority: Medium",
+        "Road closed",
+    ]
+    names = {event["by"] for event in view(api, admin, complaint).json()["history"]}
+    assert "officer" in {name.lower() for name in names}
+
+
 def test_an_officer_with_open_work_cannot_change_department(api, move, admin, officer):
     complaint = move("RESOLUTION_SUBMITTED")
     other = Department.objects.create(name="Elsewhere")
     api.force_login(admin)
     address = f"/api/admin/officers/{officer.pk}/"
     assert api.patch(address, {"department": other.pk}).status_code == 400
-    assert api.patch(address, {"is_active": False}).status_code == 200
+    assert api.patch(address, {"is_active": False}).status_code == 400
     services.perform(admin, complaint.pk, "approve")
     assert api.patch(address, {"department": other.pk}).status_code == 200
 
@@ -421,7 +440,6 @@ def test_an_officer_waiting_during_reassignment_loses_access(
     with transaction.atomic():
         services.perform(admin, complaint.pk, "reassign", officer=second_officer)
         thread.start()
-        thread.join(timeout=1)
-        assert thread.is_alive()  # Blocked by the lock.
+        wait_until_blocked(thread)
     thread.join()
     assert outcome == ["not found"]

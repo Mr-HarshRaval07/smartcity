@@ -8,7 +8,8 @@ import pytest
 from django.utils import timezone
 
 from complaints import services
-from complaints.models import Complaint, HistoryIsPermanent, SubType
+from complaints.models import Complaint, SubType
+from config.append_only import HistoryIsPermanent
 from predictions import estimator
 from predictions.models import Prediction
 from tests.conftest import picture

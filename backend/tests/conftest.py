@@ -1,8 +1,11 @@
 import io
+import re
+import time
 
 import pytest
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from PIL import Image
 from rest_framework.test import APIClient
 
@@ -17,6 +20,41 @@ def picture(name="photo.jpg", kind="JPEG", size=(60, 40), mode="RGB", **options)
     data = io.BytesIO()
     Image.new(mode, size, "red").save(data, kind, **options)
     return SimpleUploadedFile(name, data.getvalue(), content_type="image/jpeg")
+
+
+def reset_link(message):
+    """The uid and token from an email, and the address that a server would see."""
+    address, uid, token = re.search(r"(\S+)#([^/\s]+)/(\S+)", message.body).groups()
+    return address, uid, token
+
+
+def wait_until_blocked(thread):
+    """Wait until PostgreSQL says that another connection is waiting for a lock held by ours."""
+    query = (
+        "SELECT count(*) FROM pg_locks "
+        "WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))"
+    )
+    end = time.monotonic() + 20
+    while time.monotonic() < end:
+        assert thread.is_alive(), "It finished without waiting for the lock."
+        with connection.cursor() as cursor:
+            cursor.execute(query)
+            if cursor.fetchone()[0]:
+                return
+        time.sleep(0.05)
+    pytest.fail("Nothing waited for the lock.")
+
+
+@pytest.fixture(autouse=True)
+def send_mail_at_once(request, monkeypatch):
+    """Reset emails go out in the background. Most tests need them before the next line."""
+
+    class Now:
+        def __init__(self, target, args):
+            self.start = lambda: target(*args)
+
+    if "background_mail" not in request.keywords:
+        monkeypatch.setattr("accounts.emails.Thread", Now)
 
 
 @pytest.fixture(autouse=True)

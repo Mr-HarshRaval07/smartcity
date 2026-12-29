@@ -1,15 +1,21 @@
 """Parts that only run in production: the photo bucket and the built React page."""
 
+import os
+import subprocess
+import sys
+
 import boto3
 import pytest
 from django.core.files.storage import storages
-from django.urls import path
+from django.urls import include, path, re_path
 from moto import mock_aws
 
 from complaints import photos
 from config.pages import FrontendView
+from tests.test_configuration import BACKEND
 
-urlpatterns = [path("<path:path>", FrontendView.as_view())]
+PAGES = r"^(?!api/|assets/)(?P<path>.*)$"
+urlpatterns = [path("api/", include("accounts.urls")), re_path(PAGES, FrontendView.as_view())]
 
 
 def test_photos_are_stored_read_and_removed_in_a_bucket(settings, monkeypatch):
@@ -46,3 +52,35 @@ def test_react_page_is_sent_for_app_addresses(client, settings, tmp_path):
     assert response.status_code == 200
     assert response["Cache-Control"] == "no-cache"
     assert b"SmartCity" in response.content
+    policy = response["Content-Security-Policy"]
+    assert "default-src 'self'" in policy
+    assert "script-src" not in policy  # So scripts follow default-src: this site only.
+    assert response["Referrer-Policy"] == "strict-origin"
+    assert response["X-Frame-Options"] == "DENY"
+    assert response["X-Content-Type-Options"] == "nosniff"
+
+
+def test_a_missing_script_is_not_found(tmp_path):
+    """Checked with the real address list, which needs the built page to be set at start."""
+    (tmp_path / "index.html").write_text("<title>SmartCity</title>")
+    code = """
+import django
+django.setup()
+from django.test import Client
+client = Client()
+print([client.get(a, HTTP_HOST="localhost").status_code
+       for a in ("/assets/old.js", "/reset-password", "/api/missing/")])
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=BACKEND,
+        env={
+            **os.environ,
+            "DJANGO_SETTINGS_MODULE": "config.settings",
+            "FRONTEND_BUILD": str(tmp_path),
+        },
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.stdout.strip() == "[404, 200, 404]", result.stderr

@@ -3,6 +3,7 @@ from datetime import timedelta
 
 import pytest
 from django.db import connection
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts import login_limits
@@ -44,3 +45,19 @@ def test_successful_logins_do_not_use_up_the_address_limit(api, citizen):
     for _ in range(login_limits.MAX_PER_ADDRESS + 1):
         response = api.post(ADDRESS, {"email": citizen.email, "password": PASSWORD}, format="json")
         assert response.status_code == 200
+
+
+def test_a_blocked_address_adds_no_more_rows(api):
+    for number in range(login_limits.MAX_PER_ADDRESS + 30):
+        data = {"email": f"user{number}@example.com", "password": "wrong"}
+        api.post(ADDRESS, data, format="json")
+    assert LoginAttempts.objects.count() == login_limits.MAX_PER_ADDRESS + 1
+
+
+def test_old_rows_are_removed(api, citizen):
+    old = timezone.now() - login_limits.WINDOW - timedelta(seconds=1)
+    LoginAttempts.objects.bulk_create(
+        LoginAttempts(key=str(number), count=1, window_started_at=old) for number in range(20)
+    )
+    api.post(ADDRESS, {"email": citizen.email, "password": "wrong"}, format="json")
+    assert LoginAttempts.objects.count() == 2

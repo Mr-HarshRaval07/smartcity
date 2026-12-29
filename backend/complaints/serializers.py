@@ -90,6 +90,7 @@ class ComplaintListSerializer(serializers.ModelSerializer):
 
 # Shown in the history for steps that no person did.
 APP_NAME = "SmartCity"
+ASSIGNMENT = ("assign", "reassign", "auto-assign", "hand-over")
 
 
 def seconds(duration):
@@ -144,9 +145,17 @@ class ComplaintSerializer(ComplaintListSerializer):
 
     def get_history(self, complaint):
         events = list(complaint.history.select_related("actor"))
-        if self.user.role != Role.CITIZEN:
+        if self.user.role == Role.ADMIN:
             return [
                 self._event(event, event.actor.name if event.actor else APP_NAME, event.note)
+                for event in events
+            ]
+        if self.user.role == Role.OFFICER:
+            # No names, and no assignment notes, which say how busy a colleague is.
+            return [
+                self._event(
+                    event, self._role(event), "" if event.action in ASSIGNMENT else event.note
+                )
                 for event in events
             ]
         # Citizens see status changes, the reason for a rejection and the approved summary.
@@ -155,12 +164,15 @@ class ComplaintSerializer(ComplaintListSerializer):
         return [
             self._event(
                 event,
-                event.actor.get_role_display() if event.actor else APP_NAME,
+                self._role(event),
                 event.note if event.action == "reject" or event.pk == approved else "",
             )
             for event in events
             if event.old_status != event.new_status
         ]
+
+    def _role(self, event):
+        return event.actor.get_role_display() if event.actor else APP_NAME
 
     def _event(self, event, by, note):
         return {

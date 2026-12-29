@@ -1,8 +1,7 @@
-import re
-
 import pytest
 
 from accounts.models import Department, User
+from tests.conftest import reset_link
 
 
 @pytest.fixture
@@ -22,7 +21,8 @@ def test_admin_creates_an_officer_who_chooses_their_own_password(as_admin, roads
     user = User.objects.get(email="new@example.com")
     assert user.role == "OFFICER"
     assert not user.has_usable_password()
-    uid, token = re.search(r"/reset-password/([^/]+)/(\S+)", mailoutbox[0].body).groups()
+    address, uid, token = reset_link(mailoutbox[0])
+    assert address.endswith("/reset-password")  # All that a server sees.
     data = {"uid": uid, "token": token, "password": "a-new-long-password"}
     assert (
         as_admin.post("/api/auth/password-reset/confirm/", data, format="json").status_code == 200
@@ -83,6 +83,10 @@ def test_department_names_are_unique_and_cannot_close_with_active_officers(as_ad
     assert as_admin.patch(address, {"is_active": False}, format="json").status_code == 400
     officer.is_active = False
     officer.save()
+    refused = as_admin.patch(address, {"is_active": False}, format="json")
+    assert refused.json() == {"is_active": ["Move its complaint categories first."]}
+    elsewhere = Department.objects.create(name="Elsewhere")
+    officer.department.categories.update(department=elsewhere)
     assert as_admin.patch(address, {"is_active": False}, format="json").status_code == 200
 
 

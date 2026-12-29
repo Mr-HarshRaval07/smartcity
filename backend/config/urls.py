@@ -12,4 +12,5 @@ urlpatterns = [
 ]
 
 if settings.FRONTEND_BUILD:
-    urlpatterns.append(re_path(r"^(?!api/)(?P<path>.*)$", FrontendView.as_view()))
+    # A missing script must be a 404. Sent as a page, it would break an open tab after an update.
+    urlpatterns.append(re_path(r"^(?!api/|assets/)(?P<path>.*)$", FrontendView.as_view()))

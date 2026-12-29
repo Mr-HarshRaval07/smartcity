@@ -17,4 +17,15 @@ urlpatterns = [
     path("admin/departments/<int:pk>/", views.DepartmentDetailView.as_view(), name="department"),
     path("admin/officers/", views.OfficerListView.as_view(), name="officers"),
     path("admin/officers/<int:pk>/", views.OfficerDetailView.as_view(), name="officer"),
+    path(
+        "admin/categories/",
+        views.CategoryDepartmentListView.as_view(),
+        name="category-departments",
+    ),
+    path(
+        "admin/categories/<int:pk>/",
+        views.CategoryDepartmentView.as_view(),
+        name="category-department",
+    ),
+    path("admin/changes/", views.StaffChangeListView.as_view(), name="staff-changes"),
 ]

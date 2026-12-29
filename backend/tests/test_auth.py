@@ -1,11 +1,14 @@
-import re
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from threading import Barrier, Event
 
 import pytest
-from django.db import IntegrityError, transaction
+from django.contrib.auth.tokens import PasswordResetTokenGenerator
+from django.db import IntegrityError, connection, transaction
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from tests.conftest import PASSWORD
+from tests.conftest import PASSWORD, reset_link
 
 
 def log_in(client, email="citizen@example.com", password=PASSWORD):
@@ -108,7 +111,7 @@ def test_password_reset_works_once_and_ends_old_sessions(api, citizen, mailoutbo
     other_browser = APIClient()
     log_in(other_browser)
     api.post("/api/auth/password-reset/", {"email": "Citizen@example.com"}, format="json")
-    uid, token = re.search(r"/reset-password/([^/]+)/(\S+)", mailoutbox[0].body).groups()
+    _, uid, token = reset_link(mailoutbox[0])
     data = {"uid": uid, "token": token, "password": "another-long-password"}
     assert api.post("/api/auth/password-reset/confirm/", data, format="json").status_code == 200
     assert current_user(other_browser) is None
@@ -121,6 +124,95 @@ def test_password_reset_answers_the_same_for_unknown_email(api, citizen, mailout
     unknown = api.post("/api/auth/password-reset/", {"email": "no@example.com"}, format="json")
     assert (known.status_code, known.json()) == (unknown.status_code, unknown.json())
     assert len(mailoutbox) == 1
+
+
+def ask_for_reset(client, email="citizen@example.com", **extra):
+    return client.post("/api/auth/password-reset/", {"email": email}, format="json", **extra)
+
+
+def test_reset_link_expires_after_a_day(api, citizen, mailoutbox, monkeypatch):
+    ask_for_reset(api)
+    _, uid, token = reset_link(mailoutbox[0])
+    data = {"uid": uid, "token": token, "password": "another-long-password"}
+    later = datetime.now() + timedelta(hours=25)
+    monkeypatch.setattr(PasswordResetTokenGenerator, "_now", lambda self: later)
+    assert api.post("/api/auth/password-reset/confirm/", data, format="json").status_code == 400
+    citizen.refresh_from_db()
+    assert citizen.check_password(PASSWORD)
+
+
+def test_reset_token_is_not_in_the_server_address_or_the_log(api, citizen, mailoutbox, caplog):
+    caplog.set_level("DEBUG")
+    ask_for_reset(api)
+    address, uid, token = reset_link(mailoutbox[0])
+    assert address == "http://localhost:5173/reset-password"
+    for password in ("short", "another-long-password", "another-long-password"):
+        data = {"uid": uid, "token": token, "password": password}
+        response = api.post("/api/auth/password-reset/confirm/", data, format="json")
+        assert token not in response.content.decode()
+    assert token not in caplog.text
+
+
+def test_mail_failure_looks_the_same_and_logs_no_link(api, citizen, monkeypatch, caplog):
+    def fail(subject, message, *args):
+        raise OSError(message)
+
+    monkeypatch.setattr("accounts.emails.send_mail", fail)
+    known, unknown = ask_for_reset(api), ask_for_reset(api, "no@example.com")
+    assert (known.status_code, known.json()) == (unknown.status_code, unknown.json())
+    assert known.status_code == 200
+    assert "An email could not be sent" in caplog.text
+    assert "reset-password" not in caplog.text
+
+
+@pytest.mark.background_mail
+def test_a_slow_mail_server_does_not_reveal_an_account(api, citizen, monkeypatch):
+    """The reply must arrive while the email is still being sent."""
+    answered, sent = Event(), Event()
+
+    def slow(*args):
+        if answered.wait(timeout=20):
+            sent.set()
+
+    monkeypatch.setattr("accounts.emails.send_mail", slow)
+    assert ask_for_reset(api).status_code == 200
+    answered.set()
+    assert sent.wait(timeout=20)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_one_link_cannot_be_used_twice_at_once(citizen, mailoutbox):
+    ask_for_reset(APIClient())
+    _, uid, token = reset_link(mailoutbox[0])
+
+    def use(password):
+        try:
+            data = {"uid": uid, "token": token, "password": password}
+            client = APIClient()
+            address = "/api/auth/password-reset/confirm/"
+            return client.post(address, data, format="json").status_code
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(use, ["first-long-password", "second-long-password"]))
+    assert sorted(results) == [200, 400]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_simultaneous_signups_with_one_email(clean_cache):
+    ready = Barrier(4)
+
+    def sign_up(_):
+        try:
+            data = {"email": "same@example.com", "name": "Same", "password": PASSWORD}
+            ready.wait()
+            return APIClient().post("/api/auth/register/", data, format="json").status_code
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(4) as pool:
+        assert sorted(pool.map(sign_up, range(4))) == [201, 400, 400, 400]
 
 
 def test_bad_reset_link_is_refused(api):

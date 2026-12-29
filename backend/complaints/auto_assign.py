@@ -4,6 +4,7 @@ The queue is a sorted query and not a list in memory, so it survives a restart a
 same for every copy of the app. A complaint is in it while it is verified but not assigned.
 """
 
+import logging
 from datetime import UTC, datetime
 
 from django.db import transaction
@@ -13,6 +14,8 @@ from django.utils import timezone
 from accounts.models import Department, Role, User
 from complaints import services
 from complaints.models import Complaint, Priority, Status, StatusHistory
+
+log = logging.getLogger(__name__)
 
 # Complaints one officer may have in progress before others start to wait.
 WORK_LIMIT = 3
@@ -32,6 +35,16 @@ def active_work():
     return Count(
         "assignments",
         filter=Q(assignments__ended_at=None, assignments__complaint__status__in=ACTIVE),
+    )
+
+
+def proofs_waiting():
+    """For annotating officers with how many of their proofs an admin has not reviewed."""
+    return Count(
+        "assignments",
+        filter=Q(
+            assignments__ended_at=None, assignments__complaint__status=Status.RESOLUTION_SUBMITTED
+        ),
     )
 
 
@@ -106,6 +119,29 @@ def fill(department_id, is_demo):
         given = services.assign_automatically(complaint, officer, work[officer.pk], is_full)
         work[officer.pk] += 1
         last_given[officer.pk] = given
+
+
+def try_fill(department_id, is_demo):
+    """Fill after another change is already saved, so a failure here must not look like its own.
+
+    Nothing is lost: the complaints are still verified, so they stay in the queue. The next
+    change in the department, the dashboard button or `manage.py fill_queues` tries again.
+    """
+    try:
+        fill(department_id, is_demo)
+    except Exception:
+        log.exception(
+            "Automatic assignment failed for department %s (demo: %s)", department_id, is_demo
+        )
+        return False
+    return True
+
+
+def retry(complaints):
+    """Try every queue that these complaints are waiting in. Return how many queues failed."""
+    waiting = complaints.filter(status=Status.VERIFIED).order_by()
+    queues = waiting.values_list("sub_type__category__department", "is_demo").distinct()
+    return [try_fill(*queue) for queue in queues].count(False)
 
 
 def place_in_queue(complaint):

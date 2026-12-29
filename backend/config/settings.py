@@ -49,7 +49,11 @@ DATABASES = {
         "PASSWORD": env.required("DB_PASSWORD"),
         "HOST": env.optional("DB_HOST", "localhost"),
         "PORT": env.optional("DB_PORT", "5432"),
-        "OPTIONS": {"connect_timeout": 5},
+        "OPTIONS": {
+            "connect_timeout": 5,
+            # "prefer" is the PostgreSQL default. Use "require" or "verify-full" over a network.
+            "sslmode": env.optional("DB_SSLMODE", "prefer"),
+        },
     }
 }
 # Sign-up and reset limits live in the database so every server process shares them.
@@ -57,6 +61,8 @@ CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.db.DatabaseCache",
         "LOCATION": "django_cache",
+        # The default of 300 would forget some visitors' limits early.
+        "OPTIONS": {"MAX_ENTRIES": 20_000},
     }
 }
 # Uploaded photos. This folder has no public address: views check permission first.
@@ -96,7 +102,8 @@ AUTH_PASSWORD_VALIDATORS = [
     )
 ]
 
-# How many proxies in front of the app are trusted. Zero trusts none.
+# How many proxies in front of the app are trusted. Zero trusts none. Each must add the address
+# it saw to X-Forwarded-For, and visitors must not be able to reach the app around them.
 TRUSTED_PROXIES = int(env.optional("TRUSTED_PROXIES", "0"))
 
 # Private by default: a view must opt in to being public.
@@ -128,8 +135,9 @@ else:
     DEFAULT_FROM_EMAIL = env.required("DEFAULT_FROM_EMAIL")
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
 
-# Map tiles are refused without a site address. Only the origin is sent, never the page path.
-SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+# Map tiles are refused without a site address. Only the origin is sent, never the page path,
+# not even to this app, so page addresses do not end up in its log.
+SECURE_REFERRER_POLICY = "strict-origin"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 SECURE_SSL_REDIRECT = not DEBUG
