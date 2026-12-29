@@ -2,15 +2,18 @@ from django.core.files.storage import default_storage
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
+from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.permissions import IsCitizen
+from accounts.models import Role
+from accounts.permissions import HasRole
 from complaints import services
-from complaints.models import Category, Complaint, ComplaintPhoto
+from complaints.models import Category, Complaint, ComplaintPhoto, Status
 from complaints.serializers import (
+    ACTION_INPUT,
     CategorySerializer,
     ComplaintListSerializer,
     ComplaintSerializer,
@@ -34,10 +37,20 @@ class ComplaintListView(generics.ListAPIView):
     pagination_class = Pages
 
     def get_permissions(self):
-        return [IsAuthenticated() if self.request.method in SAFE_METHODS else IsCitizen()]
+        return [IsAuthenticated() if self.request.method in SAFE_METHODS else HasRole(Role.CITIZEN)]
 
     def get_queryset(self):
-        return Complaint.objects.visible_to(self.request.user).select_related("sub_type__category")
+        complaints = Complaint.objects.visible_to(self.request.user)
+        show = self.request.query_params.get("show", "")
+        if show == "OPEN":
+            complaints = complaints.exclude(status__in=[Status.RESOLVED, Status.REJECTED])
+        elif show == "OVERDUE":
+            complaints = complaints.overdue()
+        elif show in Status.values:
+            complaints = complaints.filter(status=show)
+        elif show:
+            raise ValidationError({"show": ["Unknown filter."]})
+        return complaints.select_related("sub_type__category")
 
     def post(self, request):
         serializer = ReportSerializer(data=request.data)
@@ -53,18 +66,36 @@ class ComplaintDetailView(generics.RetrieveAPIView):
     serializer_class = ComplaintSerializer
 
     def get_queryset(self):
-        return (
-            Complaint.objects.visible_to(self.request.user)
-            .select_related("sub_type__category")
-            .prefetch_related("photos", "history__actor")
+        return Complaint.objects.visible_to(self.request.user).select_related(
+            "sub_type__category__department", "citizen"
         )
+
+
+class ActionView(ComplaintDetailView):
+    """One address for each action in services.RULES. Replies with the updated complaint."""
+
+    http_method_names = ["post", "options"]
+    action = None
+
+    def get_permissions(self):
+        return [HasRole(services.RULES[self.action].role)]
+
+    def post(self, request, pk):
+        self.get_object()  # 404 before any uploaded photo is decoded.
+        data = {}
+        if self.action in ACTION_INPUT:
+            serializer = ACTION_INPUT[self.action](data=request.data)
+            serializer.is_valid(raise_exception=True)
+            data = serializer.validated_data
+        if self.action in ("add-note", "submit-proof"):
+            data["uploads"] = request.FILES.getlist("photos")
+        services.perform(request.user, pk, self.action, **data)
+        return self.retrieve(request, pk)
 
 
 class PhotoView(APIView):
     def get(self, request, pk):
-        photo = get_object_or_404(
-            ComplaintPhoto, pk=pk, complaint__in=Complaint.objects.visible_to(request.user)
-        )
+        photo = get_object_or_404(ComplaintPhoto.objects.visible_to(request.user), pk=pk)
         try:
             file = default_storage.open(photo.file_key)
         except FileNotFoundError as error:

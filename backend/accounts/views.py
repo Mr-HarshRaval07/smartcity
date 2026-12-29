@@ -132,6 +132,11 @@ class OfficerListView(generics.ListCreateAPIView):
 
 class OfficerDetailView(generics.UpdateAPIView):
     permission_classes = [IsAdmin]
-    queryset = User.objects.filter(role=Role.OFFICER)
+    # Locked, so an officer cannot be given a complaint while being moved or deactivated.
+    queryset = User.objects.filter(role=Role.OFFICER).select_for_update()
     serializer_class = OfficerSerializer
     http_method_names = ["patch", "options"]
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)

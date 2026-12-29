@@ -13,6 +13,7 @@ export type Officer = {
 export type Status =
   | 'SUBMITTED' | 'UNDER_REVIEW' | 'VERIFIED' | 'REJECTED'
   | 'ASSIGNED' | 'IN_PROGRESS' | 'RESOLUTION_SUBMITTED' | 'RESOLVED'
+export type Priority = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW'
 export type Category = { id: number; name: string; sub_types: { id: number; name: string }[] }
 export type ComplaintRow = {
   id: number
@@ -21,15 +22,30 @@ export type ComplaintRow = {
   category: string
   sub_type: string
   status: Status
+  priority: Priority | ''
   reported_at: string
+  deadline_at: string | null
+  is_overdue: boolean
 }
 export type Complaint = ComplaintRow & {
   description: string
   latitude: number
   longitude: number
   address: string
-  photos: { id: number; kind: 'REPORT' | 'PROGRESS' | 'PROOF' }[]
-  history: { id: number; action: string; new_status: Status; by: string; created_at: string }[]
+  assigned_at: string | null
+  resolved_at: string | null
+  elapsed_seconds: number | null
+  remaining_seconds: number | null
+  photos: { id: number; kind: 'REPORT' | 'PROGRESS' | 'PROOF'; submission_round: number }[]
+  history: { id: number; action: string; new_status: Status; by: string; note: string; created_at: string }[]
+  /** What the signed-in person may do now. The server decides. */
+  actions: string[]
+  admin: null | {
+    citizen: string
+    citizen_email: string
+    department: { id: number; name: string }
+    officer: { id: number; name: string; is_active: boolean } | null
+  }
 }
 export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] }
 

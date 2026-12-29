@@ -1,6 +1,8 @@
 from rest_framework import serializers
 
-from complaints.models import Category, Complaint, ComplaintPhoto, StatusHistory, SubType
+from accounts.models import Role, User
+from complaints.models import Category, Complaint, ComplaintPhoto, Priority, Status, SubType
+from complaints.services import available_actions
 
 
 class SubTypeSerializer(serializers.ModelSerializer):
@@ -28,19 +30,35 @@ class ReportSerializer(serializers.ModelSerializer):
         fields = ["title", "description", "sub_type", "latitude", "longitude", "address"]
 
 
+class NoteSerializer(serializers.Serializer):
+    note = serializers.CharField(max_length=1000)
+
+
+class PrioritySerializer(serializers.Serializer):
+    priority = serializers.ChoiceField(Priority.choices)
+
+
+class AssignSerializer(serializers.Serializer):
+    officer = serializers.PrimaryKeyRelatedField(queryset=User.objects.filter(role=Role.OFFICER))
+
+
+# What each action needs. Actions that are not listed need nothing.
+ACTION_INPUT = {
+    "verify": PrioritySerializer,
+    "change-priority": PrioritySerializer,
+    "reject": NoteSerializer,
+    "return-proof": NoteSerializer,
+    "add-note": NoteSerializer,
+    "submit-proof": NoteSerializer,
+    "assign": AssignSerializer,
+    "reassign": AssignSerializer,
+}
+
+
 class PhotoSerializer(serializers.ModelSerializer):
     class Meta:
         model = ComplaintPhoto
-        fields = ["id", "kind"]
-
-
-class HistorySerializer(serializers.ModelSerializer):
-    # Citizens see who acted by role, not by name.
-    by = serializers.CharField(source="actor.get_role_display")
-
-    class Meta:
-        model = StatusHistory
-        fields = ["id", "action", "new_status", "by", "created_at"]
+        fields = ["id", "kind", "submission_round"]
 
 
 class ComplaintListSerializer(serializers.ModelSerializer):
@@ -49,14 +67,36 @@ class ComplaintListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Complaint
-        fields = ["id", "number", "title", "category", "sub_type", "status", "reported_at"]
+        fields = [
+            "id",
+            "number",
+            "title",
+            "category",
+            "sub_type",
+            "status",
+            "priority",
+            "reported_at",
+            "deadline_at",
+            "is_overdue",
+        ]
+        read_only_fields = fields
+
+
+def seconds(duration):
+    return None if duration is None else int(duration.total_seconds())
 
 
 class ComplaintSerializer(ComplaintListSerializer):
+    """One complaint, with only the parts the signed-in person may see."""
+
     latitude = serializers.FloatField()
     longitude = serializers.FloatField()
-    photos = PhotoSerializer(many=True)
-    history = HistorySerializer(many=True)
+    elapsed_seconds = serializers.SerializerMethodField()
+    remaining_seconds = serializers.SerializerMethodField()
+    photos = serializers.SerializerMethodField()
+    history = serializers.SerializerMethodField()
+    actions = serializers.SerializerMethodField()
+    admin = serializers.SerializerMethodField()
 
     class Meta(ComplaintListSerializer.Meta):
         fields = [
@@ -65,6 +105,73 @@ class ComplaintSerializer(ComplaintListSerializer):
             "latitude",
             "longitude",
             "address",
+            "assigned_at",
+            "resolved_at",
+            "elapsed_seconds",
+            "remaining_seconds",
             "photos",
             "history",
+            "actions",
+            "admin",
         ]
+        read_only_fields = fields
+
+    @property
+    def user(self):
+        return self.context["request"].user
+
+    def get_elapsed_seconds(self, complaint):
+        return seconds(complaint.elapsed)
+
+    def get_remaining_seconds(self, complaint):
+        return seconds(complaint.remaining)
+
+    def get_photos(self, complaint):
+        return PhotoSerializer(complaint.photos.visible_to(self.user), many=True).data
+
+    def get_actions(self, complaint):
+        return available_actions(self.user, complaint)
+
+    def get_history(self, complaint):
+        events = list(complaint.history.select_related("actor"))
+        if self.user.role != Role.CITIZEN:
+            return [self._event(event, event.actor.name, event.note) for event in events]
+        # Citizens see status changes, the reason for a rejection and the approved summary.
+        proofs = [event.pk for event in events if event.action == "submit-proof"]
+        approved = proofs[-1] if proofs and complaint.status == Status.RESOLVED else None
+        return [
+            self._event(
+                event,
+                event.actor.get_role_display(),
+                event.note if event.action == "reject" or event.pk == approved else "",
+            )
+            for event in events
+            if event.old_status != event.new_status
+        ]
+
+    def _event(self, event, by, note):
+        return {
+            "id": event.pk,
+            "action": event.action,
+            "new_status": event.new_status,
+            "by": by,
+            "note": note,
+            "created_at": event.created_at,
+        }
+
+    def get_admin(self, complaint):
+        if self.user.role != Role.ADMIN:
+            return None
+        assignment = complaint.assignments.filter(ended_at=None).select_related("officer").first()
+        department = complaint.sub_type.category.department
+        return {
+            "citizen": complaint.citizen.name,
+            "citizen_email": complaint.citizen.email,
+            "department": {"id": department.pk, "name": department.name},
+            "officer": assignment
+            and {
+                "id": assignment.officer_id,
+                "name": assignment.officer.name,
+                "is_active": assignment.officer.is_active,
+            },
+        }

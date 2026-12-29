@@ -2,27 +2,38 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 import { api, type ComplaintRow, type Page } from '../api'
-import { showTime, statusNames } from '../format'
-import { ErrorMessage } from '../ui'
+import { priorityNames, showTime, statusNames } from '../format'
+import { ErrorMessage, Select } from '../ui'
 
 export default function ComplaintList() {
   const [page, setPage] = useState(1)
+  const [show, setShow] = useState('')
   const [data, setData] = useState<Page<ComplaintRow> | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
     let current = true
-    api<Page<ComplaintRow>>(`complaints/?page=${page}`)
+    api<Page<ComplaintRow>>(`complaints/?page=${page}&show=${show}`)
       .then((result) => current && setData(result))
       .catch((problem: Error) => current && setError(problem.message))
     return () => { current = false }
-  }, [page])
+  }, [page, show])
 
   if (error) return <ErrorMessage>{error}</ErrorMessage>
   if (!data) return <p role="status">Loading…</p>
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Complaints ({data.count})</h2>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h2 className="text-lg font-semibold">Complaints ({data.count})</h2>
+        <div className="w-48">
+          <Select label="Show" value={show} onChange={(event) => { setShow(event.target.value); setPage(1) }}>
+            <option value="">All</option>
+            <option value="OPEN">Open</option>
+            <option value="OVERDUE">Overdue</option>
+            {Object.entries(statusNames).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+          </Select>
+        </div>
+      </div>
       {data.count === 0 && <p>Nothing here yet.</p>}
       <ul className="divide-y divide-slate-300">
         {data.results.map((complaint) => (
@@ -32,7 +43,11 @@ export default function ComplaintList() {
               <br />
               <span className="text-sm">{complaint.number} · {complaint.category} · {showTime(complaint.reported_at)}</span>
             </span>
-            <strong className="text-sm">{statusNames[complaint.status]}</strong>
+            <span className="text-right text-sm">
+              <strong>{statusNames[complaint.status]}</strong>
+              {complaint.priority && <><br />{priorityNames[complaint.priority]} priority</>}
+              {complaint.is_overdue && <><br /><strong className="text-red-800">Overdue</strong></>}
+            </span>
           </li>
         ))}
       </ul>

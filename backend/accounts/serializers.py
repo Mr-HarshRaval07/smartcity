@@ -113,6 +113,15 @@ class OfficerSerializer(serializers.ModelSerializer):
             return self.instance.email
         return check_email_is_free(value)
 
+    def validate_department(self, value):
+        if self.instance and value != self.instance.department:
+            open_work = self.instance.assignments.filter(ended_at=None).exclude(
+                complaint__status="RESOLVED"
+            )
+            if open_work.exists():
+                raise serializers.ValidationError("Reassign this officer's open complaints first.")
+        return value
+
     def create(self, data):
         # No password: the officer chooses one from the emailed link.
         return User.objects.create_user(**data, role=Role.OFFICER)

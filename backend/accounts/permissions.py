@@ -3,11 +3,14 @@ from rest_framework.permissions import BasePermission
 from accounts.models import Role
 
 
-class IsAdmin(BasePermission):
+class HasRole(BasePermission):
+    def __init__(self, role):
+        self.role = role
+
     def has_permission(self, request, view):
-        return request.user.is_authenticated and request.user.role == Role.ADMIN
+        return request.user.is_authenticated and request.user.role == self.role
 
 
-class IsCitizen(BasePermission):
-    def has_permission(self, request, view):
-        return request.user.is_authenticated and request.user.role == Role.CITIZEN
+class IsAdmin(HasRole):
+    def __init__(self):
+        super().__init__(Role.ADMIN)

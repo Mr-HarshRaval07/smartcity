@@ -6,6 +6,7 @@ from django.urls import get_resolver
 PUBLIC = {"anonymous", "citizen", "officer", "admin"}
 SIGNED_IN = {"citizen", "officer", "admin"}
 CITIZEN = {"citizen"}
+OFFICER = {"officer"}
 ADMIN = {"admin"}
 
 # (method, address) -> who may use it
@@ -27,6 +28,17 @@ ACCESS = {
     ("get", "api/complaints/"): SIGNED_IN,
     ("post", "api/complaints/"): CITIZEN,
     ("get", "api/complaints/<int:pk>/"): SIGNED_IN,
+    ("post", "api/complaints/<int:pk>/start-review/"): ADMIN,
+    ("post", "api/complaints/<int:pk>/verify/"): ADMIN,
+    ("post", "api/complaints/<int:pk>/reject/"): ADMIN,
+    ("post", "api/complaints/<int:pk>/assign/"): ADMIN,
+    ("post", "api/complaints/<int:pk>/reassign/"): ADMIN,
+    ("post", "api/complaints/<int:pk>/change-priority/"): ADMIN,
+    ("post", "api/complaints/<int:pk>/return-proof/"): ADMIN,
+    ("post", "api/complaints/<int:pk>/approve/"): ADMIN,
+    ("post", "api/complaints/<int:pk>/start-work/"): OFFICER,
+    ("post", "api/complaints/<int:pk>/add-note/"): OFFICER,
+    ("post", "api/complaints/<int:pk>/submit-proof/"): OFFICER,
     ("get", "api/photos/<int:pk>/"): SIGNED_IN,
 }
 METHODS = {"get", "post", "put", "patch", "delete"}

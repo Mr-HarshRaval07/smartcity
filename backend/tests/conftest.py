@@ -8,7 +8,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import Department, Role, User
 from complaints import services
-from complaints.models import SubType
+from complaints.models import Category, SubType
 
 PASSWORD = "correct-horse-battery"
 
@@ -63,8 +63,14 @@ def photo_folder(settings, tmp_path):
 
 
 @pytest.fixture
-def pothole(db):
-    return SubType.objects.get(code="pothole")
+def pothole(roads):
+    # Tests that use several connections empty the tables, so the category may need remaking.
+    category, _ = Category.objects.get_or_create(
+        code="road", defaults={"name": "Pothole / road", "department": roads}
+    )
+    return SubType.objects.get_or_create(
+        code="pothole", defaults={"name": "Pothole", "category": category}
+    )[0]
 
 
 @pytest.fixture

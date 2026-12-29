@@ -78,8 +78,10 @@ const emptyPage = { count: 0, next: null, previous: null, results: [] }
 const complaint = {
   id: 7, number: 'SC-2026-000007', title: 'Deep pothole', category: 'Pothole / road', sub_type: 'Pothole',
   status: 'SUBMITTED', reported_at: '2026-12-29T14:30:00Z', description: 'Near the school', address: '',
-  latitude: 23.02, longitude: 72.57, photos: [{ id: 3, kind: 'REPORT' }],
-  history: [{ id: 1, action: 'REPORT', new_status: 'SUBMITTED', by: 'Citizen', created_at: '2026-12-29T14:30:00Z' }],
+  priority: '', deadline_at: null, is_overdue: false, assigned_at: null, resolved_at: null,
+  elapsed_seconds: 183900, remaining_seconds: null, actions: [] as string[], admin: null as object | null,
+  latitude: 23.02, longitude: 72.57, photos: [{ id: 3, kind: 'REPORT', submission_round: 0 }],
+  history: [{ id: 1, action: 'REPORT', new_status: 'SUBMITTED', by: 'Citizen', note: '', created_at: '2026-12-29T14:30:00Z' }],
 }
 
 test('a citizen reports a problem with a pin', async () => {
@@ -116,8 +118,11 @@ test('a complaint shows its photo and India time', async () => {
     'GET /api/auth/me/': { body: { user: { ...person, role: 'CITIZEN' } } },
     'GET /api/complaints/7/': { body: complaint },
   })
-  expect((await screen.findByAltText('Report photo 1')).getAttribute('src')).toBe('/api/photos/3/')
+  expect((await screen.findByAltText('Report photos 1')).getAttribute('src')).toBe('/api/photos/3/')
   expect(screen.getByText(/8:00 pm/i)).toBeTruthy()
+  expect(screen.getByText('2 days 3 hours')).toBeTruthy()
+  expect(screen.getByText('Not assigned yet')).toBeTruthy()
+  expect(screen.queryByText('Next step')).toBeNull()
 })
 
 test('someone else’s complaint is not found, and officers cannot report', async () => {
@@ -129,8 +134,35 @@ test('someone else’s complaint is not found, and officers cannot report', asyn
   cleanup()
   open('/report', {
     'GET /api/auth/me/': { body: { user: { ...person, role: 'OFFICER' } } },
-    'GET /api/complaints/?page=1': { body: emptyPage },
+    'GET /api/complaints/?page=1&show=': { body: emptyPage },
   })
   expect(await screen.findByText('Nothing here yet.')).toBeTruthy()
   expect(screen.queryByText('Report a problem')).toBeNull()
+})
+
+test('an admin assigns only active officers from the right department', async () => {
+  const admin = { citizen: 'Asha', citizen_email: 'a@example.com', department: { id: 1, name: 'Roads' }, officer: null }
+  const verified = { ...complaint, status: 'VERIFIED', priority: 'HIGH', actions: ['assign', 'change-priority'], admin }
+  const officer = { id: 5, name: 'Ravi', email: 'r@example.com', department: 1, department_name: 'Roads', is_active: true }
+  const fetchMock = open('/complaints/7', {
+    'GET /api/auth/me/': { body: { user: { ...person, role: 'ADMIN' } } },
+    'GET /api/complaints/7/': { body: verified },
+    'GET /api/admin/officers/': {
+      body: [officer, { ...officer, id: 6, name: 'Gone', is_active: false }, { ...officer, id: 8, name: 'Water', department: 2 }],
+    },
+    'POST /api/complaints/7/assign/': {
+      body: {
+        ...verified, status: 'ASSIGNED', actions: [], deadline_at: '2026-12-31T14:30:00Z',
+        remaining_seconds: -7200, is_overdue: true, admin: { ...admin, officer },
+      },
+    },
+  })
+  await screen.findByRole('option', { name: 'Ravi' })
+  expect(screen.queryByRole('option', { name: 'Gone' })).toBeNull()
+  expect(screen.queryByRole('option', { name: 'Water' })).toBeNull()
+  fireEvent.change(screen.getByLabelText('Officer from Roads'), { target: { value: '5' } })
+  fireEvent.submit(screen.getByRole('button', { name: 'Assign' }).closest('form')!)
+  expect(await screen.findByText('Overdue by 2 hours')).toBeTruthy()
+  const [, options] = fetchMock.mock.calls.find(([, options]) => options?.method === 'POST')!
+  expect((options!.body as FormData).get('officer')).toBe('5')
 })

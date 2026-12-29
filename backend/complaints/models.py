@@ -60,7 +60,13 @@ class ComplaintQuerySet(models.QuerySet):
             return self
         if user.role == Role.CITIZEN:
             return self.filter(citizen=user)
-        return self.none()
+        # A subquery, not a join, so one complaint can never appear twice.
+        return self.filter(
+            pk__in=Assignment.objects.filter(officer=user, ended_at=None).values("complaint")
+        )
+
+    def overdue(self):
+        return self.filter(deadline_at__lt=timezone.now()).exclude(status=Status.RESOLVED)
 
 
 class Complaint(models.Model):
@@ -124,6 +130,69 @@ class Complaint(models.Model):
             self.number = f"SC-{year}-{self.pk:06d}"
         super().save(*args, **kwargs)
 
+    @property
+    def elapsed(self):
+        """Time since the report. A rejected complaint has no meaningful duration."""
+        if self.status == Status.REJECTED:
+            return None
+        return (self.resolved_at or timezone.now()) - self.reported_at
+
+    @property
+    def remaining(self):
+        """Time until the deadline, negative when overdue. None if there is no running deadline."""
+        if self.deadline_at is None or self.status == Status.RESOLVED:
+            return None
+        return self.deadline_at - timezone.now()
+
+    @property
+    def is_overdue(self):
+        return self.remaining is not None and self.remaining.total_seconds() < 0
+
+
+class Assignment(models.Model):
+    complaint = models.ForeignKey(Complaint, on_delete=models.PROTECT, related_name="assignments")
+    officer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="assignments"
+    )
+    assigned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    started_at = models.DateTimeField()
+    # Set when the complaint moves to another officer.
+    ended_at = models.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["complaint"],
+                condition=Q(ended_at=None),
+                name="one_open_assignment_per_complaint",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.complaint_id}: {self.officer_id}"
+
+
+class PhotoQuerySet(models.QuerySet):
+    def visible_to(self, user):
+        photos = self.filter(complaint__in=Complaint.objects.visible_to(user))
+        if user.role != Role.CITIZEN:
+            return photos
+        # Citizens see their own photos and the approved proof, which is always the last round.
+        later_round = ComplaintPhoto.objects.filter(
+            complaint=models.OuterRef("complaint"),
+            submission_round__gt=models.OuterRef("submission_round"),
+        )
+        return photos.filter(
+            Q(kind=ComplaintPhoto.Kind.REPORT)
+            | (
+                Q(kind=ComplaintPhoto.Kind.PROOF, complaint__status=Status.RESOLVED)
+                & ~models.Exists(later_round)
+            )
+        )
+
 
 class ComplaintPhoto(models.Model):
     class Kind(models.TextChoices):
@@ -142,6 +211,8 @@ class ComplaintPhoto(models.Model):
     # Which proof submission this belongs to. Zero for other photos.
     submission_round = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    objects = PhotoQuerySet.as_manager()
 
     class Meta:
         ordering = ["pk"]
