@@ -149,7 +149,7 @@ py -3.12 -m venv .venv
 .venv\Scripts\python run.py
 ```
 
-The download is about 90 MB. New York updates its records, so a later download can differ slightly from the one reported here.
+The download is about 73 MB. New York updates its records, so a later download can differ slightly from the one reported here.
 
 ## Tests
 
