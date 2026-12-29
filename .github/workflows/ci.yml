@@ -86,3 +86,60 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-throwaway
+          POSTGRES_DB: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DEMO_PASSWORD: ci-throwaway-demo
+      RUN: docker run --network host --env-file .github/image-test-settings.txt
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: docker build -t smartcity .
+      - run: docker image inspect smartcity --format 'Image size {{.Size}} bytes'
+      - name: Start a stand-in for the photo bucket
+        run: |
+          pip install "moto[server]" -c backend/constraints.txt boto3
+          moto_server -p 5000 > /tmp/bucket.log 2>&1 &
+          sleep 5
+          curl --fail -X PUT http://localhost:5000/photos
+      - run: $RUN --rm smartcity python manage.py check --deploy --fail-level WARNING
+      - run: $RUN --rm smartcity python manage.py migrate --noinput
+      - run: $RUN --rm smartcity python manage.py seed_demo
+      - run: $RUN -d --name first smartcity
+      - run: python .github/smoke_test.py full
+      - name: Replace the container, as a redeploy does
+        run: |
+          docker rm -f first
+          $RUN -d --name second smartcity
+          python .github/smoke_test.py redeploy
+      - name: Restore a database backup and compare it
+        run: |
+          db="docker exec -i ${{ job.services.postgres.id }}"
+          count="SELECT (SELECT count(*) FROM complaints_complaint), (SELECT count(*) FROM complaints_statushistory), (SELECT count(*) FROM accounts_user)"
+          $db pg_dump -U ci -Fc ci > backup.dump
+          $db createdb -U ci restored
+          $db pg_restore -U ci -d restored --exit-on-error < backup.dump
+          before=$($db psql -U ci -d ci -Atc "$count")
+          after=$($db psql -U ci -d restored -Atc "$count")
+          echo "before $before, restored $after"
+          test "$before" = "$after"
+      - name: Show the app log if something failed
+        if: failure()
+        run: docker logs second || docker logs first

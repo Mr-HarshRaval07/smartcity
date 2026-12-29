@@ -14,6 +14,8 @@ load_dotenv(BASE_DIR.parent / ".env")
 SECRET_KEY = env.required("SECRET_KEY")
 DEBUG = env.flag("DEBUG")
 ALLOWED_HOSTS = env.csv("ALLOWED_HOSTS")
+if not DEBUG:
+    env.required("ALLOWED_HOSTS")
 
 INSTALLED_APPS = [
     "django.contrib.auth",
@@ -27,6 +29,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "config.upload_limit.upload_limit",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -58,6 +61,27 @@ CACHES = {
 }
 # Uploaded photos. This folder has no public address: views check permission first.
 MEDIA_ROOT = BASE_DIR.parent / "media"
+# In production the photos go to a private bucket, because containers lose their disk.
+if not DEBUG:
+    STORAGES = {
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "bucket_name": env.required("PHOTO_BUCKET"),
+                "endpoint_url": env.optional("PHOTO_ENDPOINT", None),
+                "region_name": env.optional("PHOTO_REGION", None),
+                "access_key": env.required("PHOTO_ACCESS_KEY"),
+                "secret_key": env.required("PHOTO_SECRET_KEY"),
+            },
+        },
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+
+# The built React app. Set by the Docker image; blank in development, where Vite serves it.
+FRONTEND_BUILD = (
+    Path(env.optional("FRONTEND_BUILD", "")) if env.optional("FRONTEND_BUILD", "") else None
+)
+WHITENOISE_ROOT = FRONTEND_BUILD
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -72,6 +96,9 @@ AUTH_PASSWORD_VALIDATORS = [
     )
 ]
 
+# How many proxies in front of the app are trusted. Zero trusts none.
+TRUSTED_PROXIES = int(env.optional("TRUSTED_PROXIES", "0"))
+
 # Private by default: a view must opt in to being public.
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
@@ -83,7 +110,7 @@ REST_FRAMEWORK = {
         "report": "30/hour",
     },
     # How many proxies in front of the app may report the visitor's address. Zero trusts none.
-    "NUM_PROXIES": int(env.optional("TRUSTED_PROXIES", "0")),
+    "NUM_PROXIES": TRUSTED_PROXIES,
 }
 
 # Emails are printed in the terminal in development and sent by SMTP otherwise.
@@ -105,6 +132,23 @@ PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+SECURE_SSL_REDIRECT = not DEBUG
+# Hosts check health from inside their network, without HTTPS.
+SECURE_REDIRECT_EXEMPT = [r"^api/health/$"]
+SECURE_HSTS_SECONDS = 0 if DEBUG else 60 * 60 * 24 * 30
+SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
+# Preloading is a permanent promise for a whole domain, so it is left off on purpose.
+SILENCED_SYSTEM_CHECKS = ["security.W021"]
+if TRUSTED_PROXIES:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Errors go to the host's log. Without this, Django hides them in production.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "INFO"},
+}
 
 # Times are stored in UTC and shown in India time.
 LANGUAGE_CODE = "en-us"

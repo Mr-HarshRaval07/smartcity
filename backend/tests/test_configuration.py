@@ -10,9 +10,9 @@ BACKEND = Path(__file__).resolve().parent.parent
 ROOT = BACKEND.parent
 
 
-def run_check(**changes):
+def run_check(*options, **changes):
     return subprocess.run(
-        [sys.executable, "manage.py", "check"],
+        [sys.executable, "manage.py", "check", *options],
         cwd=BACKEND,
         env={**os.environ, **changes},
         capture_output=True,
@@ -36,14 +36,25 @@ PRODUCTION = {
     "EMAIL_HOST_USER": "user",
     "EMAIL_HOST_PASSWORD": "unused",
     "DEFAULT_FROM_EMAIL": "noreply@smartcity.example",
+    "ALLOWED_HOSTS": "smartcity.example",
+    "PHOTO_BUCKET": "photos",
+    "PHOTO_ACCESS_KEY": "unused",
+    "PHOTO_SECRET_KEY": "unused",
+    "SECRET_KEY": "only-for-this-test-" + "abcdefghijklmnopqrstuvwxyz0123456789",
+    "TRUSTED_PROXIES": "1",
 }
 
 
-def test_production_needs_email_settings():
-    assert run_check(**PRODUCTION).returncode == 0
-    result = run_check(**{**PRODUCTION, "EMAIL_HOST": ""})
+def test_production_settings_pass_the_deployment_check():
+    result = run_check("--deploy", "--fail-level", "WARNING", **PRODUCTION)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("name", ["EMAIL_HOST", "PHOTO_BUCKET", "ALLOWED_HOSTS"])
+def test_production_refuses_to_start_when_incomplete(name):
+    result = run_check(**{**PRODUCTION, name: ""})
     assert result.returncode != 0
-    assert "Set the EMAIL_HOST environment variable" in result.stderr
+    assert f"Set the {name} environment variable" in result.stderr
 
 
 def test_debug_rejects_typos():
