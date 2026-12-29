@@ -2,16 +2,19 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { type Browser, expect, type Page, test } from '@playwright/test'
+import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test'
 
 const FOLDER = path.join(import.meta.dirname, '..', '.e2e')
 const PHOTO = path.join(import.meta.dirname, '..', '..', 'docs', 'screenshots', 'dashboard.jpg')
 const PASSWORD = 'only-for-browser-tests'
 const problems: string[] = []
+const sessions: BrowserContext[] = []
 
 /** Each person gets their own browser session. */
 async function newPerson(browser: Browser) {
-  const page = await (await browser.newContext()).newPage()
+  const context = await browser.newContext()
+  sessions.push(context)
+  const page = await context.newPage()
   // The map pictures are not part of this app, so the tests do not load them.
   await page.route('https://tile.openstreetmap.org/**', (route) => route.abort())
   page.on('console', (message) => {
@@ -76,12 +79,16 @@ async function addOfficer(admin: Page, name: string, email: string) {
   await expect(admin.getByText(email)).toBeVisible()
 }
 
-test.afterEach(() => {
+test.afterEach(async () => {
+  // Pages left open would keep asking the server questions during the next test.
+  for (const context of sessions.splice(0)) await context.close()
   expect(problems.splice(0)).toEqual([])
 })
 
 test('a complaint goes from report to resolved', async ({ browser }) => {
-  const [citizen, admin, officer] = await Promise.all([newPerson(browser), newPerson(browser), newPerson(browser)])
+  const citizen = await newPerson(browser)
+  const admin = await newPerson(browser)
+  const officer = await newPerson(browser)
 
   // The admin adds an officer, who chooses a password from the emailed link.
   await logIn(admin, 'admin@example.com')
@@ -157,7 +164,8 @@ test('a complaint goes from report to resolved', async ({ browser }) => {
 })
 
 test('a new password ends the other session, and the link works once', async ({ browser }) => {
-  const [here, elsewhere] = await Promise.all([newPerson(browser), newPerson(browser)])
+  const here = await newPerson(browser)
+  const elsewhere = await newPerson(browser)
   await signUp(here, 'Bina', 'bina@example.com')
 
   await elsewhere.goto('/forgot-password')
