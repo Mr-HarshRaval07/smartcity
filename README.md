@@ -185,14 +185,15 @@ GitHub Actions runs these checks on every push, using a real PostgreSQL database
 
 ## Deployment
 
-The `Dockerfile` builds one image that serves React and the API. It needs a separate PostgreSQL database, a private S3-compatible bucket and an SMTP account. Set the names listed in `.env.example`, with `DEBUG` blank. The container updates the database when it starts. Health check address: `/api/health/`.
+The `Dockerfile` builds one image that serves React and the API. It needs a separate PostgreSQL database, a private S3-compatible bucket and an SMTP account. The container updates the database when it starts.
 
-- **`TRUSTED_PROXIES`:** set it to `1` behind a host that handles HTTPS. That proxy must add the visitor's address to `X-Forwarded-For`, and nobody may reach the container around it. Otherwise the limits can be avoided. Check this on the real host
-- **`DB_SSLMODE`:** set it to `require`, or `verify-full` if the host gives you a certificate, when the database is on another computer
-- **`python manage.py fill_queues`:** assigns complaints that a failure left waiting. It runs at every start and is safe to repeat
+[Deployment](docs/DEPLOYMENT.md) has the chosen free services, their limits, every step, and backup and recovery. Two settings need care on any host:
+
+- **`TRUSTED_PROXIES`:** the number of proxies in front of the app. They must add the visitor's address to `X-Forwarded-For`, and nobody may reach the container around them. Otherwise the limits can be avoided
+- **`DB_SSLMODE`:** `verify-full` when the database is on another computer, or at least `require`
 
 ## Documentation
 
 - [Specification](docs/SPECIFICATION.md): features, workflow, data model and security
 - [ML plan](docs/ML_PLAN.md): data, method and evaluation
-- [Implementation plan](docs/IMPLEMENTATION_PLAN.md): phases and acceptance checks
+- [Deployment](docs/DEPLOYMENT.md): hosting, checks, backup and recovery

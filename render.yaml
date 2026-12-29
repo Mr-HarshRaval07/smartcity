@@ -1,0 +1,53 @@
+# Render Blueprint: one free web service built from the Dockerfile. See docs/DEPLOYMENT.md.
+# Values marked "sync: false" are secret or personal. Render asks for them and they stay there.
+services:
+  - type: web
+    name: smartcity-complaints
+    runtime: docker
+    region: singapore
+    plan: free
+    autoDeployTrigger: checksPass
+    healthCheckPath: /api/health/
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALLOWED_HOSTS
+        value: smartcity-complaints.onrender.com
+      - key: FRONTEND_URL
+        value: https://smartcity-complaints.onrender.com
+      - key: TRUSTED_PROXIES
+        value: "1"
+      - key: DB_HOST
+        sync: false
+      - key: DB_NAME
+        value: neondb
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # The connection is refused unless the server proves that it is the real one.
+      - key: DB_SSLMODE
+        value: verify-full
+      - key: PGSSLROOTCERT
+        value: /etc/ssl/certs/ca-certificates.crt
+      - key: PHOTO_BUCKET
+        value: photos
+      - key: PHOTO_REGION
+        value: ap-southeast-1
+      - key: PHOTO_ENDPOINT
+        sync: false
+      - key: PHOTO_ACCESS_KEY
+        sync: false
+      - key: PHOTO_SECRET_KEY
+        sync: false
+      - key: EMAIL_HOST
+        value: smtp-relay.brevo.com
+      # Free Render services cannot use the usual port, 587.
+      - key: EMAIL_PORT
+        value: "2525"
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false

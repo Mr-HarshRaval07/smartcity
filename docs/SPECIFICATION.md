@@ -1,7 +1,7 @@
 # SmartCity: Specification
 
 **Version 1.2, 29 December 2026.** Replaces 1.1, after a full review of the finished app. It adds what to do when an officer leaves or an assignment fails, and lets an admin choose which department handles a category. It also removes mentions of the Django admin site, which the app does not use. Any change needs Harsh's approval and a new version number.
-Related: [ML plan](ML_PLAN.md), [implementation plan](IMPLEMENTATION_PLAN.md).
+Related: [ML plan](ML_PLAN.md), [deployment](DEPLOYMENT.md).
 
 ## 1. Purpose
 
@@ -228,7 +228,7 @@ No written reasons are generated. If a category has no matching data, or the mod
 | Tests | GitHub Actions runs backend tests on real PostgreSQL, frontend checks, a browser test of the whole workflow and the image build |
 | Email | SMTP settings for password resets and officer invitations; printed to the console in development |
 
-The hosting provider is chosen in phase 8, after checking current prices and limits.
+The chosen providers and their limits are in [Deployment](DEPLOYMENT.md).
 
 ## 11. Inconsistencies found and resolved
 

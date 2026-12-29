@@ -1,7 +1,9 @@
-"""Drive the running production image through a whole complaint, using only HTTP.
+"""Drive the running production app through a whole complaint, using only HTTP.
 
 python smoke_test.py full       report, assign, repair and approve one complaint
 python smoke_test.py redeploy   check that complaint and its photos are still there
+
+SITE chooses another address, such as the live site. DEMO_PASSWORD must match that site.
 """
 
 import json
@@ -13,7 +15,8 @@ import urllib.error
 import urllib.request
 import uuid
 
-SITE = "http://localhost:8000"
+SITE = os.environ.get("SITE", "http://localhost:8000")
+LIVE = SITE.startswith("https:")
 TITLE = "Smoke test pothole"
 PASSWORD = os.environ["DEMO_PASSWORD"]
 
@@ -30,7 +33,8 @@ def request(path, method="GET", data=None, headers=None, secure=True):
     headers = dict(headers or {})
     if secure:
         headers["X-Forwarded-Proto"] = "https"  # What the host's proxy adds.
-    call = urllib.request.Request(SITE + path, data=data, headers=headers, method=method)
+    site = SITE if secure else SITE.replace("https:", "http:")
+    call = urllib.request.Request(site + path, data=data, headers=headers, method=method)
     try:
         response = opener.open(call, timeout=30)
     except urllib.error.HTTPError as error:
@@ -77,7 +81,7 @@ class Person:
 def wait_until_ready():
     for _ in range(60):
         try:
-            if request("/api/health/", secure=False)[0] == 200:
+            if request("/api/health/", secure=LIVE)[0] == 200:
                 return
         except OSError:
             pass
@@ -87,7 +91,7 @@ def wait_until_ready():
 
 def check_pages():
     status, headers, _ = request("/", secure=False)
-    assert (status, headers["Location"]) == (301, "https://localhost:8000/")
+    assert (status, headers["Location"]) == (301, SITE.replace("http:", "https:") + "/")
     for path in ("/", "/login", "/complaints/1"):
         status, headers, page = request(path)
         assert status == 200 and b'id="root"' in page, path
