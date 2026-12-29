@@ -11,6 +11,15 @@ export function Field({ label, ...props }: { label: string } & ComponentProps<'i
   )
 }
 
+export function TextArea({ label, ...props }: { label: string } & ComponentProps<'textarea'>) {
+  return (
+    <label className="block text-sm font-medium">
+      {label}
+      <textarea className={control} rows={4} {...props} />
+    </label>
+  )
+}
+
 export function Select({ label, ...props }: { label: string } & ComponentProps<'select'>) {
   return (
     <label className="block text-sm font-medium">
@@ -20,12 +29,12 @@ export function Select({ label, ...props }: { label: string } & ComponentProps<'
   )
 }
 
+const button = 'rounded bg-blue-800 px-4 py-2 font-medium text-white hover:bg-blue-900 disabled:opacity-60'
+export const linkButton = `inline-block ${button}`
+
 export function Button(props: ComponentProps<'button'>) {
   return (
-    <button
-      className="rounded bg-blue-800 px-4 py-2 font-medium text-white hover:bg-blue-900 disabled:opacity-60"
-      {...props}
-    />
+    <button className={button} {...props} />
   )
 }
 
@@ -40,7 +49,8 @@ export function ErrorMessage({ children }: { children: ReactNode }) {
 
 type FormProps = {
   submitLabel: string
-  onSubmit: (values: Record<string, string>) => Promise<unknown>
+  /** `data` is the full form, for files. `values` has one text value for each name. */
+  onSubmit: (values: Record<string, string>, data: FormData) => Promise<unknown>
   children: ReactNode
 }
 
@@ -55,7 +65,8 @@ export function Form({ submitLabel, onSubmit, children }: FormProps) {
     setBusy(true)
     setError('')
     try {
-      await onSubmit(Object.fromEntries(new FormData(form)) as Record<string, string>)
+      const data = new FormData(form)
+      await onSubmit(Object.fromEntries(data) as Record<string, string>, data)
       form.reset()
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'Something went wrong.')

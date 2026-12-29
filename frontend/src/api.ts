@@ -10,6 +10,29 @@ export type Officer = {
   is_active: boolean
 }
 
+export type Status =
+  | 'SUBMITTED' | 'UNDER_REVIEW' | 'VERIFIED' | 'REJECTED'
+  | 'ASSIGNED' | 'IN_PROGRESS' | 'RESOLUTION_SUBMITTED' | 'RESOLVED'
+export type Category = { id: number; name: string; sub_types: { id: number; name: string }[] }
+export type ComplaintRow = {
+  id: number
+  number: string
+  title: string
+  category: string
+  sub_type: string
+  status: Status
+  reported_at: string
+}
+export type Complaint = ComplaintRow & {
+  description: string
+  latitude: number
+  longitude: number
+  address: string
+  photos: { id: number; kind: 'REPORT' | 'PROGRESS' | 'PROOF' }[]
+  history: { id: number; action: string; new_status: Status; by: string; created_at: string }[]
+}
+export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] }
+
 export class ApiError extends Error {
   status: number
 
@@ -35,11 +58,13 @@ function errorMessage(body: unknown) {
 export async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
   const headers: Record<string, string> = {}
   if (method !== 'GET') headers['X-CSRFToken'] = csrfToken()
-  if (data !== undefined) headers['Content-Type'] = 'application/json'
+  // For a form with files, the browser sets the content type itself.
+  const isForm = data instanceof FormData
+  if (data !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   const response = await fetch(`/api/${path}`, {
     method,
     headers,
-    body: data === undefined ? undefined : JSON.stringify(data),
+    body: isForm ? data : data === undefined ? undefined : JSON.stringify(data),
   })
   const body: unknown = response.status === 204 ? null : await response.json().catch(() => null)
   if (!response.ok) throw new ApiError(response.status, errorMessage(body))

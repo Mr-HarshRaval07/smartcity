@@ -4,8 +4,11 @@ import { Link, Navigate, Route, Routes } from 'react-router'
 import { api, type Role, type User } from './api'
 import { AuthContext, useAuth } from './auth'
 import { ForgotPassword, Login, ResetPassword, SignUp } from './pages/AccountPages'
+import ComplaintDetail from './pages/ComplaintDetail'
+import ComplaintList from './pages/ComplaintList'
 import ManageStaff from './pages/ManageStaff'
-import { ErrorMessage } from './ui'
+import ReportComplaint from './pages/ReportComplaint'
+import { ErrorMessage, linkButton } from './ui'
 
 const roleNames: Record<Role, string> = { CITIZEN: 'Citizen', OFFICER: 'Officer', ADMIN: 'Admin' }
 
@@ -22,6 +25,10 @@ function Home() {
       {user.role === 'ADMIN' && (
         <Link className="underline" to="/staff">Manage officers and departments</Link>
       )}
+      {user.role === 'CITIZEN' && (
+        <p><Link className={linkButton} to="/report">Report a problem</Link></p>
+      )}
+      <ComplaintList />
     </section>
   )
 }
@@ -30,6 +37,10 @@ function Home() {
 function Only({ role, children }: { role: Role; children: ReactNode }) {
   const { user } = useAuth()
   return user?.role === role ? children : <Navigate to="/" replace />
+}
+
+function SignedIn({ children }: { children: ReactNode }) {
+  return useAuth().user ? children : <Navigate to="/login" replace />
 }
 
 function SignedOut({ children }: { children: ReactNode }) {
@@ -88,6 +99,8 @@ export default function App() {
               <Route path="/forgot-password" element={<ForgotPassword />} />
               <Route path="/reset-password/:uid/:token" element={<ResetPassword />} />
               <Route path="/staff" element={<Only role="ADMIN"><ManageStaff /></Only>} />
+              <Route path="/report" element={<Only role="CITIZEN"><ReportComplaint /></Only>} />
+              <Route path="/complaints/:id" element={<SignedIn><ComplaintDetail /></SignedIn>} />
               <Route path="*" element={<p>Page not found.</p>} />
             </Routes>
           )}

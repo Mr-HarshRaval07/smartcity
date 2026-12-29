@@ -8,7 +8,7 @@ A civic complaint platform. Citizens report problems such as potholes and broken
 |---|---|
 | 1. Foundation | Built |
 | 2. Accounts and permissions | Built |
-| 3. Reporting | Not started |
+| 3. Reporting | Built |
 | 4. Workflow | Not started |
 | 5. Model training | Not started |
 | 6. Predictions in the app | Not started |
@@ -20,6 +20,8 @@ A civic complaint platform. Citizens report problems such as potholes and broken
 - Sign-up, login, logout and password reset by email
 - Three roles: citizen, officer and admin. Public sign-up always creates a citizen
 - Admins manage departments and officer accounts. A new officer gets a link to choose a password
+- Citizens report a problem with a category, a map pin and up to three photos, and follow it on a timeline
+- Photos are decoded, re-encoded and stored privately, which removes location data
 - Repeated failed logins are blocked for 15 minutes
 - Every API address is private unless it is explicitly made public
 
@@ -35,6 +37,7 @@ React + TypeScript  ->  Django REST API  ->  PostgreSQL
 |---|---|
 | `backend/config/` | Settings, URLs, health check |
 | `backend/accounts/` | Users, roles, departments, sign-in |
+| `backend/complaints/` | Complaints, photos, history |
 | `backend/tests/` | Backend tests |
 | `frontend/src/` | React application and tests |
 | `docs/` | Design documents |

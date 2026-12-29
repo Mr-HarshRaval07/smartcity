@@ -58,7 +58,7 @@ def test_officer_needs_an_active_department(as_admin):
 
 
 def test_admin_can_move_and_deactivate_an_officer(as_admin, officer):
-    water = Department.objects.create(name="Water")
+    water = Department.objects.get(name="Water")
     response = as_admin.patch(
         f"/api/admin/officers/{officer.pk}/",
         {"department": water.pk, "is_active": False},

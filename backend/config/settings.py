@@ -21,10 +21,12 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "rest_framework",
     "accounts",
+    "complaints",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "config.upload_limit.upload_limit",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -53,6 +55,9 @@ CACHES = {
         "LOCATION": "django_cache",
     }
 }
+# Uploaded photos. This folder has no public address: views check permission first.
+MEDIA_ROOT = BASE_DIR.parent / "media"
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "accounts.User"
@@ -91,6 +96,8 @@ else:
     DEFAULT_FROM_EMAIL = env.required("DEFAULT_FROM_EMAIL")
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
 
+# Map tiles are refused without a site address. Only the origin is sent, never the page path.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 
