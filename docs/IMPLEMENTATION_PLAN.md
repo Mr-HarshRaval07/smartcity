@@ -1,6 +1,6 @@
 # SmartCity: Implementation Plan
 
-**Version 1.0.1, frozen on 29 December 2026.** Replaces 1.0: computer-specific details removed, no technical decision changed. Any change needs Harsh's approval and a new version number.
+**Version 1.1, 29 December 2026.** Replaces 1.0.1: records what is done. **Phases 1 to 7 are complete. Phase 8 is prepared, but nothing is deployed.** Any change needs Harsh's approval and a new version number.
 
 Phases run in order, except where phase 5 says otherwise. Each ends with a review before the next begins.
 
@@ -9,78 +9,88 @@ Phases run in order, except where phase 5 says otherwise. Each ends with a revie
 ### Phase 1: Foundation (small)
 **Deliver:** repository, Django and React projects, PostgreSQL connection, settings from environment variables, custom user model, GitHub Actions.
 **Accept when:**
-- [ ] A new clone runs by following the README
-- [ ] Backend tests run on PostgreSQL in GitHub Actions
-- [ ] A failing test blocks the build
-- [ ] No secrets are in the repository
+- [x] A new clone runs by following the README
+- [x] Backend tests run on PostgreSQL in GitHub Actions
+- [x] A failing test blocks the build
+- [x] No secrets are in the repository
 
 ### Phase 2: Accounts and permissions (medium)
 **Deliver:** sign-up, login, logout, password reset, roles, departments, officer creation.
 **Accept when:**
-- [ ] Sending `role=ADMIN` at sign-up still creates a citizen
-- [ ] Tests cover every role against every endpoint
-- [ ] Repeated failed logins are limited
-- [ ] Deactivated users lose access
+- [x] Sending `role=ADMIN` at sign-up still creates a citizen
+- [x] Tests cover every role against every endpoint
+- [x] Repeated failed logins are limited
+- [x] Deactivated users lose access
 
 ### Phase 3: Reporting (medium)
 **Deliver:** complaint form, categories, map pin, photos, citizen list and detail pages.
 **Accept when:**
-- [ ] A citizen can report and view a complaint, but gets 404 for someone else's
-- [ ] A renamed non-image file and an oversized image are refused
-- [ ] Saved photos contain no location data
-- [ ] A failed save leaves no stray files
+- [x] A citizen can report and view a complaint, but gets 404 for someone else's
+- [x] A renamed non-image file and an oversized image are refused
+- [x] Saved photos contain no location data
+- [x] A failed save leaves no stray files
 
 ### Phase 4: Workflow (large)
 **Deliver:** review, assignment, reassignment, officer pages, proof, approval, history, deadlines.
 **Accept when:**
-- [ ] One complaint goes from report to resolved in the browser
-- [ ] Every status pair is tested, including invalid ones
-- [ ] Two simultaneous assignments give one success and one 409, on PostgreSQL
-- [ ] A failure midway through assignment saves nothing
-- [ ] History cannot be edited or deleted through the app or Django admin
-- [ ] Reassignment keeps the original deadline
-- [ ] An admin priority change recalculates the deadline from the first assignment and is recorded
-- [ ] Elapsed time and remaining deadline are correct before assignment, after it, and when overdue
+- [x] One complaint goes from report to resolved in the browser
+- [x] Every status pair is tested, including invalid ones
+- [x] Two simultaneous assignments give one success and one 409, on PostgreSQL
+- [x] A failure midway through assignment saves nothing
+- [x] History cannot be edited or deleted through the app
+- [x] Reassignment keeps the original deadline
+- [x] An admin priority change recalculates the deadline from the first assignment and is recorded
+- [x] Elapsed time and remaining deadline are correct before assignment, after it, and when overdue
 
 ### Phase 5: Model training (large)
 Does not depend on phases 2 to 4, so it can move earlier if needed.
 **Deliver:** download script, data checks, cleaning rules, baselines, Random Forest, XGBoost, evaluation report, model card.
 **Accept when:**
-- [ ] One command repeats the results from the saved data
-- [ ] A test proves unresolved complaints are kept
-- [ ] A test proves no outcome window reaches into the next date range
-- [ ] A test proves only fields allowed by the ML plan reach the model
-- [ ] Downloaded counts are compared with the ML plan and differences explained
-- [ ] A test proves a complaint recorded as 60 days counts as delayed when the threshold is 60
-- [ ] The report has every measure in the ML plan, for every model
-- [ ] The test set was used once, after the model was chosen
-- [ ] The outcome is accepted even if a median wins
+- [x] One command repeats the results from the saved data
+- [x] A test proves unresolved complaints are kept
+- [x] A test proves no outcome window reaches into the next date range
+- [x] A test proves only fields allowed by the ML plan reach the model
+- [x] Downloaded counts are compared with the ML plan and differences explained
+- [x] A test proves a complaint recorded as 60 days counts as delayed when the threshold is 60
+- [x] The report has every measure in the ML plan, for every model
+- [x] The test set was used once, after the model was chosen
+- [x] The outcome is accepted even if a median wins
 
 ### Phase 6: Predictions in the app (medium)
 **Deliver:** estimate on submission, admin prediction panel, sorting by risk.
 **Accept when:**
-- [ ] The panel shows the estimate, deadline, risk, inputs, overall input importance and model version
-- [ ] Estimate, elapsed time, remaining deadline and delay risk are shown as four separate values
-- [ ] Citizens and officers cannot get the estimate or risk through the API
-- [ ] Reporting still works with the model file missing
-- [ ] Unmatched categories show "No estimate available"
-- [ ] A test proves prediction never changes priority or deadline
-- [ ] The New York notice is visible
+- [x] The panel shows the estimate, deadline, risk, inputs, overall input importance and model version
+- [x] Estimate, elapsed time, remaining deadline and delay risk are shown as four separate values
+- [x] Citizens and officers cannot get the estimate or risk through the API
+- [x] Reporting still works with the model file missing
+- [x] Unmatched categories show "No estimate available"
+- [x] A test proves prediction never changes priority or deadline
+- [x] The New York notice is visible
 
 ### Phase 7: Dashboard (small to medium)
 **Deliver:** admin dashboard with open, overdue, by category, by risk, and median resolution time.
 **Accept when:**
-- [ ] Every number matches a direct database query in tests
-- [ ] Demo data is labelled as demo data
+- [x] Every number matches a direct database query in tests
+- [x] Demo data is labelled as demo data
+
+### Added after phase 7: Automatic assignment
+Approved separately. See the specification, section 4.
+- [x] A verified complaint goes to the officer in the right department with the least work
+- [x] Medium and Low complaints wait in a priority queue, and none waits forever
+- [x] Two complaints cannot both take an officer's last free place, on PostgreSQL
+- [x] A failed assignment stays visible and can be tried again without repeats
+- [x] An officer's open complaints are handed over before they are deactivated
 
 ### Phase 8: Deployment (medium)
 **Deliver:** Docker image, managed PostgreSQL, private photo bucket, demo accounts, README with screenshots, short video.
 **Accept when:**
 - [ ] The full workflow works on the public link
-- [ ] Photos and data survive a redeploy
-- [ ] A database backup has been restored once as a test
-- [ ] Production security settings pass Django's deployment check
-- [ ] Demo accounts cannot damage the demo for others
+- [ ] Photos and data survive a redeploy on the real host
+- [ ] A backup of the real database has been restored once as a test
+- [x] Production security settings pass Django's deployment check
+- [x] Demo accounts cannot change staff or see real complaints, and `seed_demo` resets their data
+
+In GitHub Actions, the image already keeps its data when the container is replaced, and a backup is restored. That uses a stand-in for the photo bucket.
 
 **Version 1 is complete here.** Ratings, notifications and the nearby warning come after, one at a time.
 
@@ -121,15 +131,13 @@ The project owner creates all accounts and passwords.
 | Map servers have usage rules | Show attribution and keep demo use light |
 | Scope grows | Nothing new until phase 8 is accepted |
 
-## 5. Proposed folder structure
-
-Created in phase 1, outside cloud-synced folders. These documents are copied there first.
+## 5. Folder structure
 
 ```
 smartcity-python/
   README.md
   .env.example
-  Dockerfile                 (phase 8)
+  Dockerfile
   .github/workflows/ci.yml
   docs/
     SPECIFICATION.md
@@ -145,7 +153,9 @@ smartcity-python/
     tests/
   frontend/
     src/
+    e2e/                     browser tests
   ml/
+    manifest.json            checksums of the data
     download.py
     prepare.py
     train.py

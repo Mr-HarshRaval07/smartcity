@@ -1,6 +1,6 @@
 # SmartCity: Specification
 
-**Version 1.1, frozen on 29 December 2026.** Replaces 1.0: adds automatic assignment (section 4), approved by Harsh. Any change needs Harsh's approval and a new version number.
+**Version 1.2, 29 December 2026.** Replaces 1.1, after a full review of the finished app. It adds what to do when an officer leaves or an assignment fails, and lets an admin choose which department handles a category. It also removes mentions of the Django admin site, which the app does not use. Any change needs Harsh's approval and a new version number.
 Related: [ML plan](ML_PLAN.md), [implementation plan](IMPLEMENTATION_PLAN.md).
 
 ## 1. Purpose
@@ -17,7 +17,7 @@ This is a solo project. It should show full-stack development, backend engineeri
 |---|---|
 | Citizen | Register, report, track own complaints |
 | Officer | See complaints currently assigned to them, add notes, submit proof |
-| Admin | Verify, reject, set priority, assign, reassign, approve or return proof, manage officers and departments, view the dashboard |
+| Admin | Verify, reject, set priority, assign, reassign, approve or return proof, manage officers, departments and which department handles each category, view the dashboard |
 
 Public sign-up always creates a citizen, whatever role the request asks for. Admins create officer accounts. The first admin is created from the command line.
 
@@ -52,6 +52,7 @@ Public sign-up always creates a citizen, whatever role the request asks for. Adm
 | UNDER_REVIEW | REJECTED | Admin | Reason |
 | VERIFIED | ASSIGNED | The app, or an admin by hand | Active officer in the right department |
 | ASSIGNED | IN_PROGRESS | Assigned officer | None |
+| ASSIGNED or IN_PROGRESS | VERIFIED | Admin, by deactivating the officer | See "When an officer leaves" |
 | IN_PROGRESS | RESOLUTION_SUBMITTED | Assigned officer | Summary and at least one photo |
 | RESOLUTION_SUBMITTED | IN_PROGRESS | Admin | Remarks |
 | RESOLUTION_SUBMITTED | RESOLVED | Admin | None |
@@ -62,7 +63,7 @@ Reassigning is a separate action, allowed in ASSIGNED or IN_PROGRESS. It returns
 
 ### Automatic assignment
 
-Each category belongs to one department. When a complaint is verified, the app gives it to an active officer of that department.
+Each category belongs to one department. An admin can give it to another active department: waiting and new complaints follow, and work that an officer already has stays with them. When a complaint is verified, the app gives it to an active officer of that department.
 
 - **Who:** the officer with the fewest active complaints. In a tie, the one who has gone longest without new work. Active means ASSIGNED or IN_PROGRESS; a complaint with proof submitted does not count.
 - **Limit:** 3 active complaints for each officer.
@@ -76,11 +77,17 @@ Each category belongs to one department. When a complaint is verified, the app g
 
 Within each group, the longest wait goes first. Group 2 prevents starvation: without it, a Low complaint could wait forever while Medium ones keep arriving.
 
-**When the queue is checked:** after a complaint is verified, reassigned or changes priority, after proof is submitted, and when an officer is added, moved or reactivated. There is no background job.
+**When the queue is checked:** after a complaint is verified, reassigned or changes priority, after proof is submitted, when an officer is added, moved, deactivated or reactivated, and when a category changes department. There is no background job.
 
 **The app never** moves a complaint that an officer already has, mixes demo and real work, or uses the prediction model to choose. An admin can still assign or reassign by hand, even above the limit.
 
-Admins see the queue, each complaint's place in it and each officer's work. Citizens and officers do not.
+**If an automatic assignment fails**, the action before it stays saved and the error goes to the server log. The complaint is still VERIFIED, so it keeps its place in the queue. It is tried again at the next change in the department, when an admin presses "Assign now" on the dashboard, when the app starts, and when `manage.py fill_queues` is run. An admin can also assign it by hand. Trying again never assigns a complaint twice.
+
+Admins see the queue, each complaint's place in it and each officer's work. Citizens and officers do not. Officers see roles in the timeline, not the names of citizens or colleagues.
+
+### When an officer leaves
+
+An inactive officer cannot log in, so their complaints would be stuck. The app therefore refuses to deactivate an officer with open complaints, unless the admin hands them over in the same step. Their assignments then end, the complaints return to VERIFIED with a history entry, and the queue gives them to colleagues. Deadlines do not change. Proof that waits for approval must be approved or returned first. An officer with open complaints cannot change department.
 
 ## 5. Time rules
 
@@ -147,13 +154,14 @@ Offline: NYC 311 -> training scripts -> model file + metrics report
 | Table | Main fields | Key rules |
 |---|---|---|
 | User | email, name, role, department, is_active | Unique email; an officer must have a department |
-| Department | name, is_active | Unique name |
+| Department | name, is_active | Unique name. Closing it needs no active officers and no categories |
 | Category | code, name, department | Each category belongs to one department |
 | SubType | category, code, name, nyc_descriptor | `nyc_descriptor` empty means no estimate |
 | Complaint | number, title, description, category, sub-type, latitude, longitude, address, status, priority, citizen, the four times | Priority empty until verified; deadline exists only with `assigned_at` |
 | ComplaintPhoto | complaint, uploaded_by, kind, file key, size, submission round | Kinds: REPORT, PROGRESS, PROOF |
 | Assignment | complaint, officer, assigned_by, started_at, ended_at | **Only one open assignment per complaint** (partial unique constraint); `assigned_by` empty means the app |
 | StatusHistory | complaint, actor, action, old and new status, note, created_at | Add only; `actor` empty means the app |
+| StaffChange | admin, note, created_at | Add only. What admins did to officers, departments and categories |
 | Prediction | complaint, estimated days, risk probability, risk level, inputs used, model version, created_at | Add only; the original is never overwritten |
 | Feedback | complaint, rating, comment | After version 1. One per complaint; 1 to 5 |
 | Notification | recipient, complaint, message, read_at | After version 1 |
@@ -162,12 +170,13 @@ Records with history are deactivated, not deleted. Foreign keys use `PROTECT`.
 
 ## 8. Backend integrity
 
-1. **Transitions:** one service module owns the table in section 4. Views and the Django admin site cannot set status directly. Tests cover every status pair, including all the invalid ones.
-2. **History:** the model refuses update and delete, including bulk operations, and is read-only in the Django admin. History is written in the same transaction as the change. A person with direct database access could still alter it, so we claim "append-only through the application", not "tamper-proof".
+1. **Transitions:** one service module owns the table in section 4. Views never set a status directly. The Django admin site is not installed. Tests cover every status pair, including all the invalid ones.
+2. **History:** the model refuses update and delete, including bulk operations. History is written in the same transaction as the change. A person with direct database access could still alter it, so we claim "append-only through the application", not "tamper-proof".
 3. **Assignment:** in one transaction, lock the complaint row, re-check its status, lock the officer, check they are active and in the right department, then save the assignment, times, status and history. If any step fails, none are saved.
 4. **Two admins at once:** the second request waits for the lock, finds the complaint already assigned, and gets a 409 error. The database constraint is a second guard. This is tested with two real PostgreSQL connections; SQLite cannot prove it.
 5. **Two automatic assignments at once:** the department row is locked first, then the waiting complaints, then the officers. The work of each officer is counted after the locks, so two complaints cannot both take the last free place. The queue is a sorted database query, so it survives restarts.
-6. **Permissions:** checked on the server for every request. Each role's queries return only the records it may see, and anything else returns 404. Hiding a button in React is not a security control.
+6. **Staff changes:** these lock the departments first, in the same order as automatic assignment. So an officer cannot be given work while leaving, and a department cannot gain an officer while closing.
+7. **Permissions:** checked on the server for every request. Each role's queries return only the records it may see, and anything else returns 404. Hiding a button in React is not a security control.
 
 ### Photo visibility
 
@@ -186,7 +195,11 @@ Records with history are deactivated, not deleted. Foreign keys use `PROTECT`.
 - If the database save fails, uploaded files are removed
 
 ### Other protection
-Login rate limits, CSRF checks, Django password rules, secure cookies and HTTPS in production, and no secrets in the repository.
+- Limits on failed logins, sign-ups, password resets and reports. All but reports count by network address, signed in or not, and are kept in PostgreSQL so every server process shares them. `X-Forwarded-For` is used only when `TRUSTED_PROXIES` is set
+- Password links last a day, work once, and carry the token after `#`, which browsers never send to a server. Asking for a reset gives the same answer, just as fast, whether or not the account exists
+- CSRF checks, Django password rules, secure cookies and HTTPS in production, a Content Security Policy that allows only this site's scripts, and no secrets in the repository
+
+**Accepted:** the sign-up form says when an email is already registered. Hiding that needs email confirmation, which version 1 does not have.
 
 ## 9. Admin prediction panel
 
@@ -212,8 +225,8 @@ No written reasons are generated. If a category has no matching data, or the mod
 | Photos | Local folder in development; private S3-compatible bucket in production, because app containers can lose their disk on redeploy |
 | Secrets | Environment variables. `.env.example` has names only. The app refuses to start in production without them |
 | Model file | Versioned with a checksum and included in the image; only our own files are loaded |
-| Tests | GitHub Actions runs backend tests on real PostgreSQL, frontend checks and the image build |
-| Email | SMTP settings for password reset only; printed to the console in development |
+| Tests | GitHub Actions runs backend tests on real PostgreSQL, frontend checks, a browser test of the whole workflow and the image build |
+| Email | SMTP settings for password resets and officer invitations; printed to the console in development |
 
 The hosting provider is chosen in phase 8, after checking current prices and limits.
 
@@ -227,7 +240,7 @@ The hosting provider is chosen in phase 8, after checking current prices and lim
 | 4 | The draft used New York's count of open complaints as an input. That runs to thousands, while a demo city has a handful | Removed from the app's model |
 | 5 | Season was an input, but New York winters say nothing about Ahmedabad's monsoon | Removed from the app's model; tested offline only |
 | 6 | Some categories have no New York match | No estimate, and the app says so |
-| 7 | Email was "later", but password reset needs it | SMTP for reset only |
+| 7 | Email was "later", but password reset needs it | SMTP for resets and officer invitations only |
 | 8 | Photos on the app's own disk could vanish on redeploy | Separate bucket |
 | 9 | Duplicate check used text similarity with no data to tune it | Distance and category only |
 | 10 | Two active assignments were possible in theory | Lock plus database constraint |

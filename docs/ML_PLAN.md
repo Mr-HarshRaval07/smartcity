@@ -1,6 +1,6 @@
 # SmartCity: ML Plan
 
-**Version 1.0, frozen on 29 December 2026.** Any change needs Harsh's approval and a new version number. No model has been trained, so this document contains no accuracy figures.
+**Version 1.1, 29 December 2026.** Replaces 1.0: only the status notes changed, because the data has since been downloaded and the models trained. The method, split and definitions are as frozen before training. Any change to them needs Harsh's approval and a new version number. Results are in the [evaluation report](../ml/reports/report.md), not here.
 
 ## 1. What the model answers
 
@@ -11,7 +11,7 @@
 
 Source: [NYC 311 Service Requests from 2020 to Present](https://data.cityofnewyork.us/resource/erm2-nwe9.json). On that date it covered 1 January 2020 to 28 December 2026.
 
-The table shows nine complaint types created in 2025. **These are counts queried from the live service. Nothing has been downloaded yet**, so phase 5 must compare its download with this document and explain any difference.
+The table shows nine complaint types created in 2025. These counts were queried from the live service before anything was downloaded. The report compares the download with this document: they agree, except for the 2 training rows explained in section 4.
 
 | NYC type | Complaints | Have a closing date | Closed within 30 days | Closed within 60 days |
 |---|---|---|---|---|
@@ -176,7 +176,8 @@ Also reported: results with and without same-instant closures, an outlier review
 - Model file and checksum
 - `metadata.json`: version, data download date, split dates, thresholds, metrics, library versions
 - `model_card.md`: use, results, limits
-- Raw data is not committed; a script and checksum make it repeatable
+- `ml/manifest.json`: the checksum of every downloaded file
+- Raw data is not committed; the script and checksums make it repeatable
 
 ## 11. Limits to state publicly
 
