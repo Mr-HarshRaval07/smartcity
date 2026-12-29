@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 from accounts import login_limits
 from accounts.emails import send_officer_welcome, send_password_reset
 from accounts.models import Department, Role, User
-from accounts.permissions import IsAdmin
+from accounts.permissions import ManagesStaff
 from accounts.serializers import (
     CurrentUserSerializer,
     DepartmentSerializer,
@@ -87,7 +87,7 @@ class PasswordResetView(PublicFormView):
         serializer = PasswordResetSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"].strip().lower()
-        user = User.objects.filter(email=email, is_active=True).first()
+        user = User.objects.filter(email=email, is_active=True, is_demo=False).first()
         if user:
             send_password_reset(user)
         return Response({"detail": "If that account exists, a reset link has been sent."})
@@ -107,22 +107,26 @@ class PasswordResetConfirmView(PublicFormView):
 
 
 class DepartmentListView(generics.ListCreateAPIView):
-    permission_classes = [IsAdmin]
+    permission_classes = [ManagesStaff]
     queryset = Department.objects.all()
     serializer_class = DepartmentSerializer
 
 
 class DepartmentDetailView(generics.UpdateAPIView):
-    permission_classes = [IsAdmin]
+    permission_classes = [ManagesStaff]
     queryset = Department.objects.all()
     serializer_class = DepartmentSerializer
     http_method_names = ["patch", "options"]
 
 
 class OfficerListView(generics.ListCreateAPIView):
-    permission_classes = [IsAdmin]
+    permission_classes = [ManagesStaff]
     queryset = User.objects.filter(role=Role.OFFICER).select_related("department").order_by("name")
     serializer_class = OfficerSerializer
+
+    def get_queryset(self):
+        officers = super().get_queryset()
+        return officers.filter(is_demo=True) if self.request.user.is_demo else officers
 
     def perform_create(self, serializer):
         # If the email cannot be sent, no half-made account is left behind.
@@ -131,7 +135,7 @@ class OfficerListView(generics.ListCreateAPIView):
 
 
 class OfficerDetailView(generics.UpdateAPIView):
-    permission_classes = [IsAdmin]
+    permission_classes = [ManagesStaff]
     # Locked, so an officer cannot be given a complaint while being moved or deactivated.
     queryset = User.objects.filter(role=Role.OFFICER).select_for_update()
     serializer_class = OfficerSerializer

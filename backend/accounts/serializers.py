@@ -27,7 +27,7 @@ class CurrentUserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "email", "name", "role", "department"]
+        fields = ["id", "email", "name", "role", "department", "is_demo"]
         read_only_fields = fields
 
 
@@ -103,7 +103,8 @@ class OfficerSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "email", "name", "department", "department_name", "is_active"]
+        fields = ["id", "email", "name", "department", "department_name", "is_active", "is_demo"]
+        read_only_fields = ["is_demo"]
         extra_kwargs = {"email": {"validators": []}}
 
     def validate_email(self, value):

@@ -1,4 +1,4 @@
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from accounts.models import Role
 
@@ -14,3 +14,11 @@ class HasRole(BasePermission):
 class IsAdmin(HasRole):
     def __init__(self):
         super().__init__(Role.ADMIN)
+
+
+class ManagesStaff(IsAdmin):
+    """Admins, except that the shared demo admin may only look."""
+
+    def has_permission(self, request, view):
+        allowed = super().has_permission(request, view)
+        return allowed and (request.method in SAFE_METHODS or not request.user.is_demo)

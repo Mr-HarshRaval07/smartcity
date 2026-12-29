@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { api, type Department, type Officer } from '../api'
+import { useAuth } from '../auth'
 import { Button, ErrorMessage, Field, Form, Select } from '../ui'
 
 export default function ManageStaff() {
   const [departments, setDepartments] = useState<Department[]>([])
   const [officers, setOfficers] = useState<Officer[]>([])
   const [error, setError] = useState('')
+  const isDemo = useAuth().user?.is_demo
 
   const load = useCallback(async () => {
     try {
@@ -42,6 +44,7 @@ export default function ManageStaff() {
     <div className="space-y-10">
       <h1 className="text-2xl font-semibold">Officers and departments</h1>
       <ErrorMessage>{error}</ErrorMessage>
+      {isDemo && <p>The demo account can look at this page but not change it.</p>}
 
       <section className="grid gap-8 md:grid-cols-[2fr_1fr]">
         <div>

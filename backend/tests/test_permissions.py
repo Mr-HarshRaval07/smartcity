@@ -24,6 +24,7 @@ ACCESS = {
     ("get", "api/admin/officers/"): ADMIN,
     ("post", "api/admin/officers/"): ADMIN,
     ("patch", "api/admin/officers/<int:pk>/"): ADMIN,
+    ("get", "api/admin/dashboard/"): ADMIN,
     ("get", "api/categories/"): SIGNED_IN,
     ("get", "api/complaints/"): SIGNED_IN,
     ("post", "api/complaints/"): CITIZEN,

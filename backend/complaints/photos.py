@@ -6,7 +6,7 @@ from contextlib import contextmanager
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from PIL import Image, ImageOps
+from PIL import Image, ImageDraw, ImageOps
 from rest_framework.exceptions import ValidationError
 
 MAX_PHOTOS = 3
@@ -37,6 +37,14 @@ def clean(upload):
     picture.thumbnail((MAX_SIDE, MAX_SIDE))
     plain = Image.new("RGB", picture.size, "white")
     plain.paste(picture, mask=picture.getchannel("A"))
+    output = io.BytesIO()
+    plain.save(output, "JPEG", quality=85)
+    return output.getvalue()
+
+
+def demo_picture():
+    plain = Image.new("RGB", (800, 600), "#475569")
+    ImageDraw.Draw(plain).text((400, 300), "Demo photo", "white", anchor="mm", font_size=64)
     output = io.BytesIO()
     plain.save(output, "JPEG", quality=85)
     return output.getvalue()

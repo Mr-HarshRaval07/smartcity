@@ -1,4 +1,4 @@
-import type { Priority, Status } from './api'
+import type { Priority, RiskLevel, Status } from './api'
 
 export const statusNames: Record<Status, string> = {
   SUBMITTED: 'Submitted',
@@ -17,6 +17,8 @@ export const priorityNames: Record<Priority, string> = {
   MEDIUM: 'Medium',
   LOW: 'Low',
 }
+
+export const riskNames: Record<RiskLevel, string> = { LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High' }
 
 /** 183900 becomes "2 days 3 hours". Only the two largest units are shown. */
 export function showDuration(seconds: number) {

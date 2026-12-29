@@ -3,6 +3,7 @@ from rest_framework import serializers
 from accounts.models import Role, User
 from complaints.models import Category, Complaint, ComplaintPhoto, Priority, Status, SubType
 from complaints.services import available_actions
+from predictions.services import admin_panel
 
 
 class SubTypeSerializer(serializers.ModelSerializer):
@@ -64,6 +65,8 @@ class PhotoSerializer(serializers.ModelSerializer):
 class ComplaintListSerializer(serializers.ModelSerializer):
     category = serializers.CharField(source="sub_type.category.name")
     sub_type = serializers.CharField(source="sub_type.name")
+    # Added by the list view for admins only. Everyone else gets null.
+    risk_level = serializers.CharField(default=None)
 
     class Meta:
         model = Complaint
@@ -78,6 +81,8 @@ class ComplaintListSerializer(serializers.ModelSerializer):
             "reported_at",
             "deadline_at",
             "is_overdue",
+            "risk_level",
+            "is_demo",
         ]
         read_only_fields = fields
 
@@ -174,4 +179,5 @@ class ComplaintSerializer(ComplaintListSerializer):
                 "name": assignment.officer.name,
                 "is_active": assignment.officer.is_active,
             },
+            "prediction": admin_panel(complaint),
         }

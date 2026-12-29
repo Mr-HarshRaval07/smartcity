@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 
 import App from './App'
 
-const person = { id: 1, email: 'a@example.com', name: 'Asha', department: null }
+const person = { id: 1, email: 'a@example.com', name: 'Asha', department: null, is_demo: false }
 type Reply = { status?: number; body: unknown }
 
 function open(path: string, replies: Record<string, Reply>) {
@@ -14,6 +14,7 @@ function open(path: string, replies: Record<string, Reply>) {
     return new Response(JSON.stringify(reply.body), { status: reply.status ?? 200 })
   })
   vi.stubGlobal('fetch', fetchMock)
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
   return fetchMock
 }
@@ -78,7 +79,7 @@ const emptyPage = { count: 0, next: null, previous: null, results: [] }
 const complaint = {
   id: 7, number: 'SC-2026-000007', title: 'Deep pothole', category: 'Pothole / road', sub_type: 'Pothole',
   status: 'SUBMITTED', reported_at: '2026-12-29T14:30:00Z', description: 'Near the school', address: '',
-  priority: '', deadline_at: null, is_overdue: false, assigned_at: null, resolved_at: null,
+  priority: '', risk_level: null, is_demo: true, deadline_at: null, is_overdue: false, assigned_at: null, resolved_at: null,
   elapsed_seconds: 183900, remaining_seconds: null, actions: [] as string[], admin: null as object | null,
   latitude: 23.02, longitude: 72.57, photos: [{ id: 3, kind: 'REPORT', submission_round: 0 }],
   history: [{ id: 1, action: 'REPORT', new_status: 'SUBMITTED', by: 'Citizen', note: '', created_at: '2026-12-29T14:30:00Z' }],
@@ -141,7 +142,7 @@ test('someone else’s complaint is not found, and officers cannot report', asyn
 })
 
 test('an admin assigns only active officers from the right department', async () => {
-  const admin = { citizen: 'Asha', citizen_email: 'a@example.com', department: { id: 1, name: 'Roads' }, officer: null }
+  const admin = { citizen: 'Asha', citizen_email: 'a@example.com', department: { id: 1, name: 'Roads' }, officer: null, prediction: null }
   const verified = { ...complaint, status: 'VERIFIED', priority: 'HIGH', actions: ['assign', 'change-priority'], admin }
   const officer = { id: 5, name: 'Ravi', email: 'r@example.com', department: 1, department_name: 'Roads', is_active: true }
   const fetchMock = open('/complaints/7', {
@@ -158,6 +159,7 @@ test('an admin assigns only active officers from the right department', async ()
     },
   })
   await screen.findByRole('option', { name: 'Ravi' })
+  expect(screen.getByText('No estimate available.')).toBeTruthy()
   expect(screen.queryByRole('option', { name: 'Gone' })).toBeNull()
   expect(screen.queryByRole('option', { name: 'Water' })).toBeNull()
   fireEvent.change(screen.getByLabelText('Officer from Roads'), { target: { value: '5' } })
@@ -166,3 +168,43 @@ test('an admin assigns only active officers from the right department', async ()
   const [, options] = fetchMock.mock.calls.find(([, options]) => options?.method === 'POST')!
   expect((options!.body as FormData).get('officer')).toBe('5')
 })
+
+test('the prediction panel labels each value and shows the New York notice', async () => {
+  const prediction = {
+    estimated_days: 60, at_limit: true, later_than_deadline: true, risk_level: 'HIGH', risk_probability: 0.52,
+    inputs: { category: 'road', sub_type: 'pothole', weekday: 1, hour: 9 }, model_version: '1.0',
+    importance: { estimate: { sub_type: 0.6, hour: 0 }, risk: { hour: 0.1, sub_type: 0.2 } },
+  }
+  const admin = {
+    citizen: 'Asha', citizen_email: 'a@example.com', department: { id: 1, name: 'Roads' }, officer: null, prediction,
+  }
+  open('/complaints/7', {
+    'GET /api/auth/me/': { body: { user: { ...person, role: 'ADMIN' } } },
+    'GET /api/complaints/7/': { body: { ...complaint, admin } },
+  })
+  expect(await screen.findByText('60+ days')).toBeTruthy()
+  expect(screen.getByText('High (52%)')).toBeTruthy()
+  expect(screen.getByText(/falls after the deadline/)).toBeTruthy()
+  expect(screen.getByText(/Tuesday, 09:00 to 09:59/)).toBeTruthy()
+  expect(screen.getByText(/type for the estimate; type, hour for delay risk/)).toBeTruthy()
+  expect(screen.getByText('Trained on New York City data. Not validated for Ahmedabad.')).toBeTruthy()
+})
+
+test('the admin home shows the dashboard numbers and labels demo data', async () => {
+  open('/', {
+    'GET /api/auth/me/': { body: { user: { ...person, role: 'ADMIN' } } },
+    'GET /api/complaints/?page=1&show=': { body: { ...emptyPage, count: 1, results: [complaint] } },
+    'GET /api/admin/dashboard/': {
+      body: {
+        open: 14, overdue: 5, resolved: 6, median_resolution_seconds: 183900, demo: 20,
+        open_by_category: [{ name: 'Tree', open: 2 }, { name: 'Garbage', open: 12 }],
+        open_by_risk: [{ level: 'HIGH', open: 3 }, { level: null, open: 11 }],
+      },
+    },
+  })
+  expect(await screen.findByText('Includes demo data: 20 invented complaints.', {}, { timeout: 15000 })).toBeTruthy()
+  expect(screen.getByText('Overdue', { selector: 'dt' }).nextSibling?.textContent).toBe('5')
+  expect(screen.getByText('2 days 3 hours')).toBeTruthy()
+  expect(screen.getByText('No estimate').nextSibling?.textContent).toBe('11')
+  expect(screen.getByText('Demo ·')).toBeTruthy()
+}, 20000)

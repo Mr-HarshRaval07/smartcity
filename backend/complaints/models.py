@@ -57,7 +57,8 @@ class ComplaintQuerySet(models.QuerySet):
     def visible_to(self, user):
         """The only place that decides which complaints a person may see."""
         if user.role == Role.ADMIN:
-            return self
+            # The demo admin is a shared login, so real people's reports stay hidden from it.
+            return self.filter(is_demo=True) if user.is_demo else self
         if user.role == Role.CITIZEN:
             return self.filter(citizen=user)
         # A subquery, not a join, so one complaint can never appear twice.
@@ -86,6 +87,7 @@ class Complaint(models.Model):
     assigned_at = models.DateTimeField(null=True, editable=False)
     deadline_at = models.DateTimeField(null=True, editable=False)
     resolved_at = models.DateTimeField(null=True, editable=False)
+    is_demo = models.BooleanField(default=False, editable=False)
 
     objects = ComplaintQuerySet.as_manager()
 
@@ -237,7 +239,25 @@ class AppendOnlyQuerySet(models.QuerySet):
         return super().bulk_create(objs, *args, **kwargs)
 
 
-class StatusHistory(models.Model):
+class AppendOnly(models.Model):
+    """Rows can be added, but the app cannot change or remove them."""
+
+    objects = AppendOnlyQuerySet.as_manager()
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise HistoryIsPermanent("History can only be added to.")
+        kwargs["force_insert"] = True
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise HistoryIsPermanent("History can only be added to.")
+
+
+class StatusHistory(AppendOnly):
     """One row for each thing that happened to a complaint. Rows are never changed or removed."""
 
     complaint = models.ForeignKey(Complaint, on_delete=models.PROTECT, related_name="history")
@@ -248,20 +268,9 @@ class StatusHistory(models.Model):
     note = models.TextField(max_length=1000, blank=True)
     created_at = models.DateTimeField(default=timezone.now, editable=False)
 
-    objects = AppendOnlyQuerySet.as_manager()
-
     class Meta:
         ordering = ["pk"]
         verbose_name_plural = "status history"
 
     def __str__(self):
         return f"{self.complaint_id}: {self.action}"
-
-    def save(self, *args, **kwargs):
-        if not self._state.adding:
-            raise HistoryIsPermanent("History can only be added to.")
-        kwargs["force_insert"] = True
-        super().save(*args, **kwargs)
-
-    def delete(self, *args, **kwargs):
-        raise HistoryIsPermanent("History can only be added to.")

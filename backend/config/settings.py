@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "accounts",
     "complaints",
+    "predictions",
 ]
 
 MIDDLEWARE = [
@@ -76,7 +77,11 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
-    "DEFAULT_THROTTLE_RATES": {"register": "10/hour", "password-reset": "10/hour"},
+    "DEFAULT_THROTTLE_RATES": {
+        "register": "10/hour",
+        "password-reset": "10/hour",
+        "report": "30/hour",
+    },
     # How many proxies in front of the app may report the visitor's address. Zero trusts none.
     "NUM_PROXIES": int(env.optional("TRUSTED_PROXIES", "0")),
 }

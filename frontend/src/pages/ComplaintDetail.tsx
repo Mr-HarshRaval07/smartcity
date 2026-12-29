@@ -6,6 +6,7 @@ import ComplaintMap from '../ComplaintMap'
 import { priorityNames, showDuration, showTime, statusNames } from '../format'
 import { ErrorMessage } from '../ui'
 import ComplaintActions from './ComplaintActions'
+import PredictionPanel from './PredictionPanel'
 
 const photoGroups = [
   ['REPORT', 'Report photos'],
@@ -102,12 +103,13 @@ export default function ComplaintDetail() {
     <article className="space-y-6">
       <Link className="underline" to="/">Back to complaints</Link>
       <header>
-        <p className="text-sm">{complaint.number}</p>
+        <p className="text-sm">{complaint.number}{complaint.is_demo && <strong> · Demo data, not a real complaint</strong>}</p>
         <h1 className="text-2xl font-semibold">{complaint.title}</h1>
         <p>{complaint.category}: {complaint.sub_type}</p>
       </header>
       {complaint.is_overdue && <p className="font-semibold text-red-800">This complaint is overdue.</p>}
       <Facts complaint={complaint} />
+      {complaint.admin && <PredictionPanel complaint={complaint} />}
       <div className="grid gap-8 md:grid-cols-[2fr_1fr]">
         <div className="min-w-0 space-y-6">
           <p className="break-words whitespace-pre-wrap">{complaint.description}</p>

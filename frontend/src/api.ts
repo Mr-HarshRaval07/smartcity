@@ -1,5 +1,5 @@
 export type Role = 'CITIZEN' | 'OFFICER' | 'ADMIN'
-export type User = { id: number; email: string; name: string; role: Role; department: string | null }
+export type User = { id: number; email: string; name: string; role: Role; department: string | null; is_demo: boolean }
 export type Department = { id: number; name: string; is_active: boolean }
 export type Officer = {
   id: number
@@ -14,6 +14,17 @@ export type Status =
   | 'SUBMITTED' | 'UNDER_REVIEW' | 'VERIFIED' | 'REJECTED'
   | 'ASSIGNED' | 'IN_PROGRESS' | 'RESOLUTION_SUBMITTED' | 'RESOLVED'
 export type Priority = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW'
+export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH'
+export type Prediction = {
+  estimated_days: number
+  at_limit: boolean
+  later_than_deadline: boolean | null
+  risk_level: RiskLevel
+  risk_probability: number | null
+  inputs: { category: string; sub_type: string; weekday: number; hour: number }
+  importance: { estimate: Record<string, number>; risk: Record<string, number> } | null
+  model_version: string
+}
 export type Category = { id: number; name: string; sub_types: { id: number; name: string }[] }
 export type ComplaintRow = {
   id: number
@@ -26,6 +37,9 @@ export type ComplaintRow = {
   reported_at: string
   deadline_at: string | null
   is_overdue: boolean
+  /** Admins only. */
+  risk_level: RiskLevel | null
+  is_demo: boolean
 }
 export type Complaint = ComplaintRow & {
   description: string
@@ -45,7 +59,17 @@ export type Complaint = ComplaintRow & {
     citizen_email: string
     department: { id: number; name: string }
     officer: { id: number; name: string; is_active: boolean } | null
+    prediction: Prediction | null
   }
+}
+export type DashboardData = {
+  open: number
+  overdue: number
+  resolved: number
+  median_resolution_seconds: number | null
+  open_by_category: { name: string; open: number }[]
+  open_by_risk: { level: RiskLevel | null; open: number }[]
+  demo: number
 }
 export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] }
 

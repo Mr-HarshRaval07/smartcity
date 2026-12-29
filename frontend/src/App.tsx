@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes } from 'react-router'
 
 import { api, type Role, type User } from './api'
@@ -10,6 +10,9 @@ import ManageStaff from './pages/ManageStaff'
 import ReportComplaint from './pages/ReportComplaint'
 import { ErrorMessage, linkButton } from './ui'
 
+// Loaded only for admins, because the chart library is large.
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+
 const roleNames: Record<Role, string> = { CITIZEN: 'Citizen', OFFICER: 'Officer', ADMIN: 'Admin' }
 
 function Home() {
@@ -18,12 +21,20 @@ function Home() {
   return (
     <section className="space-y-4">
       <h1 className="text-2xl font-semibold">Hello, {user.name}</h1>
+      {user.is_demo && (
+        <p className="rounded border border-slate-400 bg-slate-50 p-3">
+          This is a shared demo account. Photos you add are replaced with a placeholder, and other visitors can read what you type.
+        </p>
+      )}
       <p>
         You are signed in as: {roleNames[user.role]}
         {user.department && `, ${user.department}`}
       </p>
       {user.role === 'ADMIN' && (
-        <Link className="underline" to="/staff">Manage officers and departments</Link>
+        <>
+          <Link className="underline" to="/staff">Manage officers and departments</Link>
+          <Suspense fallback={<p role="status">Loading…</p>}><Dashboard /></Suspense>
+        </>
       )}
       {user.role === 'CITIZEN' && (
         <p><Link className={linkButton} to="/report">Report a problem</Link></p>

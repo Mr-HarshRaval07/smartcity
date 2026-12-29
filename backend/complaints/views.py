@@ -1,4 +1,5 @@
 from django.core.files.storage import default_storage
+from django.db.models import F, OuterRef, Subquery
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
@@ -6,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from accounts.models import Role
@@ -19,6 +21,7 @@ from complaints.serializers import (
     ComplaintSerializer,
     ReportSerializer,
 )
+from predictions.models import Prediction
 
 
 class Pages(PageNumberPagination):
@@ -35,6 +38,10 @@ class ComplaintListView(generics.ListAPIView):
 
     serializer_class = ComplaintListSerializer
     pagination_class = Pages
+    throttle_scope = "report"
+
+    def get_throttles(self):
+        return [ScopedRateThrottle()] if self.request.method == "POST" else []
 
     def get_permissions(self):
         return [IsAuthenticated() if self.request.method in SAFE_METHODS else HasRole(Role.CITIZEN)]
@@ -50,7 +57,23 @@ class ComplaintListView(generics.ListAPIView):
             complaints = complaints.filter(status=show)
         elif show:
             raise ValidationError({"show": ["Unknown filter."]})
-        return complaints.select_related("sub_type__category")
+        complaints = complaints.select_related("sub_type__category")
+        # The order alone would reveal the risk, so sorting is refused for everyone else.
+        sort = self.request.query_params.get("sort", "")
+        if self.request.user.role != Role.ADMIN:
+            if sort:
+                raise ValidationError({"sort": ["Unknown order."]})
+            return complaints
+        original = Prediction.objects.filter(complaint=OuterRef("pk")).order_by("pk")[:1]
+        complaints = complaints.annotate(
+            risk_level=Subquery(original.values("risk_level")),
+            risk=Subquery(original.values("risk_probability")),
+        )
+        if sort == "risk":
+            return complaints.order_by(F("risk").desc(nulls_last=True), "-pk")
+        if sort:
+            raise ValidationError({"sort": ["Unknown order."]})
+        return complaints
 
     def post(self, request):
         serializer = ReportSerializer(data=request.data)

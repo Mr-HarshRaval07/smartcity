@@ -23,6 +23,7 @@ from complaints.models import (
     Status,
     StatusHistory,
 )
+from predictions.services import store_prediction
 
 S = Status
 
@@ -70,34 +71,49 @@ def available_actions(user, complaint):
     ]
 
 
+def _clean(user, uploads, **options):
+    pictures = photos.clean_all(uploads, **options)
+    # Demo logins are shared, so a visitor's own picture must not be shown to the next visitor.
+    return [photos.demo_picture() for _ in pictures] if user.is_demo else pictures
+
+
 def report(citizen, uploads, **fields):
-    pictures = photos.clean_all(uploads)
+    pictures = _clean(citizen, uploads)
     with photos.stored(pictures) as files, transaction.atomic():
-        complaint = Complaint.objects.create(citizen=citizen, **fields)
+        complaint = Complaint.objects.create(citizen=citizen, is_demo=citizen.is_demo, **fields)
         _add_photos(complaint, citizen, ComplaintPhoto.Kind.REPORT, files)
         StatusHistory.objects.create(
-            complaint=complaint, actor=citizen, action="report", new_status=complaint.status
+            complaint=complaint,
+            actor=citizen,
+            action="report",
+            new_status=complaint.status,
+            created_at=complaint.reported_at,
         )
+        store_prediction(complaint)
     return complaint
 
 
-def perform(user, pk, action, *, note="", priority=None, officer=None, uploads=()):
-    """Do one action from RULES, or raise 400, 403, 404 or 409 and change nothing."""
-    pictures = photos.clean_all(uploads, required=action == "submit-proof")
+def perform(user, pk, action, *, note="", priority=None, officer=None, uploads=(), at=None):
+    """Do one action from RULES, or raise 400, 403, 404 or 409 and change nothing.
+
+    `at` lets the demo data be created in the past.
+    """
+    now = at or timezone.now()
+    pictures = _clean(user, uploads, required=action == "submit-proof")
     with photos.stored(pictures) as files, transaction.atomic():
         complaint = _lock(user, pk, action)
         old_status = complaint.status
         if action in ("verify", "change-priority"):
             note = _set_priority(complaint, priority)
         elif action in ("assign", "reassign"):
-            note = _assign(complaint, officer, user)
+            note = _assign(complaint, officer, user, now)
         elif action == "add-note":
             _add_photos(complaint, user, ComplaintPhoto.Kind.PROGRESS, files)
         elif action == "submit-proof":
             last = complaint.photos.aggregate(last=Max("submission_round"))["last"] or 0
             _add_photos(complaint, user, ComplaintPhoto.Kind.PROOF, files, last + 1)
         elif action == "approve":
-            complaint.resolved_at = timezone.now()
+            complaint.resolved_at = now
         complaint.status = RULES[action].target or old_status
         complaint.save()
         StatusHistory.objects.create(
@@ -107,6 +123,7 @@ def perform(user, pk, action, *, note="", priority=None, officer=None, uploads=(
             old_status=old_status,
             new_status=complaint.status,
             note=note,
+            created_at=now,
         )
     return complaint
 
@@ -136,14 +153,15 @@ def _set_priority(complaint, priority):
     return f"Priority changed from {old} to {new}" if old else f"Priority: {new}"
 
 
-def _assign(complaint, officer, admin):
+def _assign(complaint, officer, admin, now):
     # Locked so the officer cannot be deactivated or moved at the same moment.
     officer = User.objects.select_for_update().get(pk=officer.pk)
     if officer.role != Role.OFFICER or not officer.is_active:
         raise ValidationError({"officer": ["Choose an active officer."]})
     if officer.department_id != complaint.sub_type.category.department_id:
         raise ValidationError({"officer": ["Choose an officer from the right department."]})
-    now = timezone.now()
+    if officer.is_demo != complaint.is_demo:
+        raise ValidationError({"officer": ["Demo and real work cannot be mixed."]})
     previous = complaint.assignments.filter(ended_at=None).select_related("officer").first()
     if previous:
         if previous.officer_id == officer.pk:

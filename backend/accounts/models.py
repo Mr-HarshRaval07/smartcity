@@ -75,6 +75,9 @@ class User(AbstractUser):
         Department, on_delete=models.PROTECT, null=True, blank=True, related_name="officers"
     )
 
+    # A shared demonstration account. It sees only demo complaints and cannot manage staff.
+    is_demo = models.BooleanField(default=False)
+
     objects = UserManager()
 
     USERNAME_FIELD = "email"
