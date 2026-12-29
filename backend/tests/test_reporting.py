@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
-from PIL import Image
+from PIL import Image, ImageOps
 
 from complaints import photos
 from complaints.models import (
@@ -189,6 +189,28 @@ def test_photo_is_turned_the_right_way_up_and_png_is_accepted():
     assert Image.open(io.BytesIO(photos.clean(picture(exif=exif)))).size == (40, 60)
     see_through = photos.clean(picture("a.png", "PNG", mode="RGBA"))
     assert Image.open(io.BytesIO(see_through)).format == "JPEG"
+
+
+@pytest.mark.parametrize(
+    ("kind", "mode"), [("JPEG", "RGB"), ("JPEG", "CMYK"), ("PNG", "RGBA"), ("PNG", "P")]
+)
+def test_large_photos_are_shrunk_before_they_are_copied(monkeypatch, kind, mode):
+    """Turning a full-size photo made extra copies, which could use up a small host's memory."""
+    turned = []
+    turn = ImageOps.exif_transpose
+
+    def watch(image):
+        turned.append(image.size)
+        return turn(image)
+
+    monkeypatch.setattr(photos.ImageOps, "exif_transpose", watch)
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    large = picture("large", kind, size=(4800, 3200), mode=mode, exif=exif)
+    result = Image.open(io.BytesIO(photos.clean(large)))
+    assert max(turned[0]) == photos.MAX_SIDE
+    assert max(result.size) == photos.MAX_SIDE
+    assert result.height > result.width
 
 
 def test_failed_database_save_leaves_no_files(as_citizen, form, photo_folder, monkeypatch):

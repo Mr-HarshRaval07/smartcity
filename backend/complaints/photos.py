@@ -28,13 +28,18 @@ def clean(upload):
             # The size comes from the header, so huge images are refused before decoding.
             if image.width * image.height > MAX_PIXELS:
                 raise ValidationError({"photos": ["Each photo must be 25 megapixels or smaller."]})
+            # Shrink before anything else copies it. At full size, one photo could use up the
+            # memory of a small host. draft() makes a JPEG decode close to the needed size.
+            image.draft("RGB", (MAX_SIDE, MAX_SIDE))
             image.load()
-            picture = ImageOps.exif_transpose(image).convert("RGBA")
+            simple = image.mode in ("RGB", "RGBA", "L") and "transparency" not in image.info
+            picture = image if simple else image.convert("RGBA")
+            picture.thumbnail((MAX_SIDE, MAX_SIDE))
+            picture = ImageOps.exif_transpose(picture).convert("RGBA")
     except ValidationError:
         raise
     except Exception as error:  # Pillow raises many kinds of error for damaged files.
         raise ValidationError({"photos": ["Photos must be JPG or PNG images."]}) from error
-    picture.thumbnail((MAX_SIDE, MAX_SIDE))
     plain = Image.new("RGB", picture.size, "white")
     plain.paste(picture, mask=picture.getchannel("A"))
     output = io.BytesIO()
