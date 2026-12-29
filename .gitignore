@@ -1,0 +1,30 @@
+# Secrets: only the empty template is committed
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Local data
+media/
+ml/data/
+*.log
+*.dump
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

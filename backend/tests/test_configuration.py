@@ -1,0 +1,55 @@
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from django.conf import settings
+
+BACKEND = Path(__file__).resolve().parent.parent
+ROOT = BACKEND.parent
+
+
+def run_check(**changes):
+    return subprocess.run(
+        [sys.executable, "manage.py", "check"],
+        cwd=BACKEND,
+        env={**os.environ, **changes},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+@pytest.mark.parametrize("name", ["SECRET_KEY", "DB_NAME", "DB_USER", "DB_PASSWORD"])
+def test_app_refuses_to_start_without_required_setting(name):
+    # A blank variable also stops .env from filling the value in.
+    result = run_check(**{name: ""})
+    assert result.returncode != 0
+    assert f"Set the {name} environment variable" in result.stderr
+
+
+def test_debug_is_off_unless_asked_for_and_rejects_typos():
+    assert run_check(DEBUG="").returncode == 0
+    result = run_check(DEBUG="ture")
+    assert result.returncode != 0
+    assert "DEBUG must be true or false" in result.stderr
+
+
+def test_api_is_private_by_default():
+    assert settings.REST_FRAMEWORK["DEFAULT_PERMISSION_CLASSES"] == [
+        "rest_framework.permissions.IsAuthenticated"
+    ]
+
+
+def test_env_example_contains_names_only():
+    lines = (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
+    settings_lines = [line for line in lines if line and not line.startswith("#")]
+    assert settings_lines
+    assert all(line.endswith("=") for line in settings_lines)
+
+
+@pytest.mark.parametrize("path", [".env", ".env.production", "backend/.env", "server.key"])
+def test_secret_files_are_ignored_by_git(path):
+    result = subprocess.run(["git", "check-ignore", "-q", path], cwd=ROOT, timeout=30)
+    assert result.returncode == 0

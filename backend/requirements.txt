@@ -1,0 +1,6 @@
+# Direct dependencies. constraints.txt pins everything they pull in.
+-c constraints.txt
+Django==5.2.20
+djangorestframework==3.18.3
+psycopg[binary]==3.3.11
+python-dotenv==1.2.5
