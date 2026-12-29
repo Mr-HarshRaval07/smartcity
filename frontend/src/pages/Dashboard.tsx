@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 import { api, type DashboardData } from '../api'
+import { PriorityMark } from '../badges'
 import { riskNames, showDuration } from '../format'
 import { ErrorMessage, Loading } from '../ui'
 
@@ -57,6 +58,67 @@ function CategoryChart({ rows }: { rows: DashboardData['open_by_category'] }) {
   )
 }
 
+function Queue({ rows }: { rows: DashboardData['queue'] }) {
+  return (
+    <div className="card min-w-0 p-5">
+      <h3 className="font-bold">Waiting for an officer ({rows.length})</h3>
+      <p className="mt-1 mb-3 text-sm text-slate-600">Assigned automatically, in this order, when an officer has a free place.</p>
+      {rows.length === 0 && <p className="text-sm">Nothing is waiting.</p>}
+      <ol className="divide-y divide-slate-200">
+        {rows.slice(0, 8).map((row) => (
+          <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-100 text-sm font-bold text-brand-800">
+              <span className="sr-only">Place </span>{row.place}
+            </span>
+            <span className="min-w-0 flex-1 basis-52">
+              <Link className="link break-words" to={`/complaints/${row.id}`}>{row.title}</Link>
+              <span className="mt-0.5 block text-sm text-slate-600">{row.department} · waiting {showDuration(row.waiting_seconds)}</span>
+            </span>
+            <span className="flex flex-wrap items-center gap-3 text-sm">
+              <PriorityMark priority={row.priority} />
+              {row.is_late && <span className="badge bg-amber-100 text-amber-900">Waited too long</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {rows.length > 8 && <p className="mt-2 text-sm">And {rows.length - 8} more. Choose the status Verified below to see them all.</p>}
+    </div>
+  )
+}
+
+function Workload({ officers, limit }: { officers: DashboardData['workload']; limit: number }) {
+  return (
+    <div className="card p-5">
+      <h3 className="font-bold">Work for each officer</h3>
+      <p className="mt-1 mb-3 text-sm text-slate-600">New work waits at {limit}, except High and Critical.</p>
+      {officers.length === 0 && <p className="text-sm">No active officers.</p>}
+      {/* A long list scrolls, so it can be reached with the keyboard too. */}
+      <ul className="max-h-80 space-y-3 overflow-y-auto" tabIndex={0} aria-label="Work for each officer">
+        {officers.map((officer) => (
+          <li key={officer.id} className="flex items-center justify-between gap-3 pr-2 text-sm">
+            <span className="min-w-0">
+              <span className="block font-medium break-words">{officer.name}</span>
+              <span className="text-slate-600">{officer.department_name}</span>
+            </span>
+            <span className="flex shrink-0 items-center gap-2 font-bold tabular-nums">
+              <span aria-hidden className="flex gap-1">
+                {/* Work above the limit gets extra bars in another colour. */}
+                {Array.from({ length: Math.max(limit, officer.active) }, (_, place) => (
+                  <span
+                    key={place}
+                    className={`h-4 w-2.5 rounded-sm ${place >= officer.active ? 'bg-slate-200' : place < limit ? 'bg-brand-600' : 'bg-signal-500'}`}
+                  />
+                ))}
+              </span>
+              {officer.active} active
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export default function Dashboard() {
   const [data, setData] = useState<DashboardData | null>(null)
   const [error, setError] = useState('')
@@ -85,6 +147,10 @@ export default function Dashboard() {
         <Tile label="Resolved" value={data.resolved} icon={CircleCheck} show="RESOLVED" />
         <Tile label="Median time to resolve" value={median === null ? 'None yet' : showDuration(median)} icon={Hourglass} />
       </dl>
+      <div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
+        <Queue rows={data.queue} />
+        <Workload officers={data.workload} limit={data.work_limit} />
+      </div>
       <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
         <div className="card min-w-0 p-5">
           <h3 className="mb-3 font-bold">Open complaints by category</h3>

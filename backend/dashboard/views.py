@@ -1,8 +1,13 @@
+from collections import Counter
+
 from django.db.models import Aggregate, Count, DurationField, F, OuterRef, Q, Subquery
+from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.models import Role, User
 from accounts.permissions import IsAdmin
+from complaints import auto_assign
 from complaints.models import Category, Complaint, Status
 from predictions.models import Prediction, RiskLevel
 
@@ -13,6 +18,41 @@ class Median(Aggregate):
     function = "PERCENTILE_CONT"
     template = "%(function)s(0.5) WITHIN GROUP (ORDER BY %(expressions)s)"
     output_field = DurationField()
+
+
+def queue(complaints):
+    """Every waiting complaint, with its place in its own department's queue."""
+    now = timezone.now()
+    places = Counter()
+    rows = []
+    waiting = auto_assign.in_queue_order(complaints, now)
+    for complaint in waiting.select_related("sub_type__category__department"):
+        department = complaint.sub_type.category.department
+        places[department.pk, complaint.is_demo] += 1
+        rows.append(
+            {
+                "id": complaint.pk,
+                "title": complaint.title,
+                "department": department.name,
+                "priority": complaint.priority,
+                "place": places[department.pk, complaint.is_demo],
+                "waiting_seconds": int((now - complaint.waiting_since).total_seconds()),
+                "is_late": complaint.rank == auto_assign.LATE,
+            }
+        )
+    return rows
+
+
+def workload(user):
+    officers = User.objects.filter(role=Role.OFFICER, is_active=True)
+    if user.is_demo:
+        officers = officers.filter(is_demo=True)
+    officers = officers.annotate(active=auto_assign.active_work())
+    return list(
+        officers.order_by("-active", "department__name", "name").values(
+            "id", "name", "active", department_name=F("department__name")
+        )
+    )
 
 
 class DashboardView(APIView):
@@ -48,6 +88,9 @@ class DashboardView(APIView):
                     {"level": level, "open": by_risk.get(level, 0)}
                     for level in (*reversed(RiskLevel.values), None)
                 ],
+                "queue": queue(complaints),
+                "workload": workload(request.user),
+                "work_limit": auto_assign.WORK_LIMIT,
                 "demo": complaints.filter(is_demo=True).count(),
             }
         )

@@ -34,7 +34,11 @@ function OfficerSelect({ complaint }: { complaint: Complaint }) {
     <>
       <Select label={`Officer from ${department.name}`} name="officer" required>
         <option value="">Choose…</option>
-        {choices?.map((officer) => <option key={officer.id} value={officer.id}>{officer.name}</option>)}
+        {choices?.map((officer) => (
+          <option key={officer.id} value={officer.id}>
+            {officer.name}{officer.active_work !== null && ` (${officer.active_work} active)`}
+          </option>
+        ))}
       </Select>
       {choices?.length === 0 && <p className="text-sm">No other active officer in {department.name}.</p>}
     </>

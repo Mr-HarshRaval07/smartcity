@@ -128,6 +128,26 @@ def perform(user, pk, action, *, note="", priority=None, officer=None, uploads=(
     return complaint
 
 
+def assign_automatically(complaint, officer, active, is_full):
+    """Save an assignment chosen by auto_assign.py, which holds the locks. Returns its time."""
+    now = timezone.now()
+    note = f"{_assign(complaint, officer, None, now)} automatically, with {active} active"
+    if is_full:
+        note += f". Above the usual limit because the priority is {complaint.priority.title()}"
+    old_status, complaint.status = complaint.status, Status.ASSIGNED
+    complaint.save()
+    StatusHistory.objects.create(
+        complaint=complaint,
+        actor=None,
+        action="auto-assign",
+        old_status=old_status,
+        new_status=complaint.status,
+        note=note,
+        created_at=now,
+    )
+    return now
+
+
 def _lock(user, pk, action):
     """Lock the complaint, then check access and status using what is true now."""
     complaint = Complaint.objects.select_for_update().filter(pk=pk).first()

@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from accounts.models import Role, User
+from complaints.auto_assign import place_in_queue
 from complaints.models import Category, Complaint, ComplaintPhoto, Priority, Status, SubType
 from complaints.services import available_actions
 from predictions.services import admin_panel
@@ -87,6 +88,10 @@ class ComplaintListSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+# Shown in the history for steps that no person did.
+APP_NAME = "SmartCity"
+
+
 def seconds(duration):
     return None if duration is None else int(duration.total_seconds())
 
@@ -140,14 +145,17 @@ class ComplaintSerializer(ComplaintListSerializer):
     def get_history(self, complaint):
         events = list(complaint.history.select_related("actor"))
         if self.user.role != Role.CITIZEN:
-            return [self._event(event, event.actor.name, event.note) for event in events]
+            return [
+                self._event(event, event.actor.name if event.actor else APP_NAME, event.note)
+                for event in events
+            ]
         # Citizens see status changes, the reason for a rejection and the approved summary.
         proofs = [event.pk for event in events if event.action == "submit-proof"]
         approved = proofs[-1] if proofs and complaint.status == Status.RESOLVED else None
         return [
             self._event(
                 event,
-                event.actor.get_role_display(),
+                event.actor.get_role_display() if event.actor else APP_NAME,
                 event.note if event.action == "reject" or event.pk == approved else "",
             )
             for event in events
@@ -179,5 +187,6 @@ class ComplaintSerializer(ComplaintListSerializer):
                 "name": assignment.officer.name,
                 "is_active": assignment.officer.is_active,
             },
+            "queue": place_in_queue(complaint),
             "prediction": admin_panel(complaint),
         }

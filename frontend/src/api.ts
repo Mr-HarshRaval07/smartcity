@@ -9,6 +9,8 @@ export type Officer = {
   department_name: string
   is_active: boolean
   is_demo: boolean
+  /** Complaints being worked on now. Only in the list of officers. */
+  active_work: number | null
 }
 
 export type Status =
@@ -60,6 +62,8 @@ export type Complaint = ComplaintRow & {
     citizen_email: string
     department: { id: number; name: string }
     officer: { id: number; name: string; is_active: boolean } | null
+    /** Only while the complaint waits for an officer. */
+    queue: { place: number; waiting_seconds: number; is_late: boolean; has_officers: boolean } | null
     prediction: Prediction | null
   }
 }
@@ -70,6 +74,18 @@ export type DashboardData = {
   median_resolution_seconds: number | null
   open_by_category: { name: string; open: number }[]
   open_by_risk: { level: RiskLevel | null; open: number }[]
+  /** Complaints waiting for an officer, with the place in their own department's queue. */
+  queue: {
+    id: number
+    title: string
+    department: string
+    priority: Priority
+    place: number
+    waiting_seconds: number
+    is_late: boolean
+  }[]
+  workload: { id: number; name: string; department_name: string; active: number }[]
+  work_limit: number
   demo: number
 }
 export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] }

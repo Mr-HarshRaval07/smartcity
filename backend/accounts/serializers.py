@@ -100,10 +100,21 @@ class OfficerSerializer(serializers.ModelSerializer):
         queryset=Department.objects.filter(is_active=True)
     )
     department_name = serializers.CharField(source="department.name", read_only=True)
+    # Added by the list view only. See complaints/auto_assign.py.
+    active_work = serializers.IntegerField(read_only=True, default=None)
 
     class Meta:
         model = User
-        fields = ["id", "email", "name", "department", "department_name", "is_active", "is_demo"]
+        fields = [
+            "id",
+            "email",
+            "name",
+            "department",
+            "department_name",
+            "is_active",
+            "is_demo",
+            "active_work",
+        ]
         read_only_fields = ["is_demo"]
         extra_kwargs = {"email": {"validators": []}}
 

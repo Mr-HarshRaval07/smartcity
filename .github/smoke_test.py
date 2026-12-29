@@ -114,10 +114,11 @@ def full():
     admin.call(f"{address}start-review/", {"x": ""})
     details = admin.call(f"{address}verify/", {"priority": "HIGH"})
     assert details["admin"]["prediction"]["model_version"]
-    department = details["admin"]["department"]["id"]
-    workers = [o for o in admin.call("/api/admin/officers/") if o["department"] == department]
-    admin.call(f"{address}assign/", {"officer": workers[0]["id"]})
-    officer = Person(workers[0]["email"])
+    # High priority never waits, so verifying also assigned it.
+    assert details["status"] == "ASSIGNED"
+    chosen = details["admin"]["officer"]["id"]
+    officers = admin.call("/api/admin/officers/")
+    officer = Person(next(one["email"] for one in officers if one["id"] == chosen))
     officer.call(f"{address}start-work/", {"x": ""})
     officer.call(f"{address}submit-proof/", {"note": "Done"}, picture)
     assert admin.call(f"{address}approve/", {"x": ""})["status"] == "RESOLVED"

@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 
 from accounts.models import Role
 from accounts.permissions import HasRole
-from complaints import services
+from complaints import auto_assign, services
 from complaints.models import Category, Complaint, ComplaintPhoto, Status
 from complaints.serializers import (
     ACTION_INPUT,
@@ -104,7 +104,7 @@ class ActionView(ComplaintDetailView):
         return [HasRole(services.RULES[self.action].role)]
 
     def post(self, request, pk):
-        self.get_object()  # 404 before any uploaded photo is decoded.
+        complaint = self.get_object()  # 404 before any uploaded photo is decoded.
         data = {}
         if self.action in ACTION_INPUT:
             serializer = ACTION_INPUT[self.action](data=request.data)
@@ -113,6 +113,8 @@ class ActionView(ComplaintDetailView):
         if self.action in ("add-note", "submit-proof"):
             data["uploads"] = request.FILES.getlist("photos")
         services.perform(request.user, pk, self.action, **data)
+        if self.action in auto_assign.TRIGGERS:
+            auto_assign.fill(complaint.sub_type.category.department_id, complaint.is_demo)
         return self.retrieve(request, pk)
 
 

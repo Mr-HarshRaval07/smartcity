@@ -14,13 +14,16 @@ The screenshots show invented demo data.
 
 **Citizens** report a problem with a category, a map pin and up to three photos, then follow it on a timeline.
 
-**Admins** verify or reject reports, set a priority, assign and reassign officers, approve or return proof, and manage staff. A dashboard shows open, overdue and resolved complaints and the median time to resolve.
+**Admins** verify or reject reports, set a priority, reassign officers, approve or return proof, and manage staff. A dashboard shows open, overdue and resolved complaints, the median time to resolve, the waiting queue and each officer's work.
 
 **Officers** see only the complaints assigned to them, add notes, and submit photo proof.
+
+**Automatic assignment** gives a verified complaint to the officer in the right department with the least work. An officer takes up to 3 at once. After that, High and Critical complaints are still assigned, while Medium and Low ones wait in a priority queue. A complaint that has waited too long moves ahead, so none is forgotten.
 
 **Rules the server enforces**
 - Every status change goes through one table of allowed steps, and is saved together with its history entry
 - Two admins cannot assign the same complaint at once: the row is locked, and a database constraint backs it up
+- Two complaints cannot both take an officer's last free place
 - Deadlines start at the first assignment and survive reassignment
 - Each role gets only the records it may see; anything else returns 404
 - Photos are decoded, re-encoded and stored privately, which removes location data

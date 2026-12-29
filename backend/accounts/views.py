@@ -21,6 +21,7 @@ from accounts.serializers import (
     PasswordResetSerializer,
     RegisterSerializer,
 )
+from complaints import auto_assign
 
 
 # Django REST Framework only checks CSRF for signed-in users, so public forms ask for it here.
@@ -125,13 +126,15 @@ class OfficerListView(generics.ListCreateAPIView):
     serializer_class = OfficerSerializer
 
     def get_queryset(self):
-        officers = super().get_queryset()
+        officers = super().get_queryset().annotate(active_work=auto_assign.active_work())
         return officers.filter(is_demo=True) if self.request.user.is_demo else officers
 
     def perform_create(self, serializer):
         # If the email cannot be sent, no half-made account is left behind.
         with transaction.atomic():
-            send_officer_welcome(serializer.save())
+            officer = serializer.save()
+            send_officer_welcome(officer)
+        auto_assign.fill(officer.department_id, officer.is_demo)
 
 
 class OfficerDetailView(generics.UpdateAPIView):
@@ -141,6 +144,12 @@ class OfficerDetailView(generics.UpdateAPIView):
     serializer_class = OfficerSerializer
     http_method_names = ["patch", "options"]
 
-    @transaction.atomic
     def update(self, request, *args, **kwargs):
-        return super().update(request, *args, **kwargs)
+        with transaction.atomic():
+            response = super().update(request, *args, **kwargs)
+        # They may have become available to a department with complaints waiting.
+        auto_assign.fill(self.officer.department_id, self.officer.is_demo)
+        return response
+
+    def perform_update(self, serializer):
+        self.officer = serializer.save()

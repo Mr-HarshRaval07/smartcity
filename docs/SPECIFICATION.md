@@ -1,6 +1,6 @@
 # SmartCity: Specification
 
-**Version 1.0, frozen on 29 December 2026.** Any change needs Harsh's approval and a new version number. No code exists yet.
+**Version 1.1, frozen on 29 December 2026.** Replaces 1.0: adds automatic assignment (section 4), approved by Harsh. Any change needs Harsh's approval and a new version number.
 Related: [ML plan](ML_PLAN.md), [implementation plan](IMPLEMENTATION_PLAN.md).
 
 ## 1. Purpose
@@ -28,6 +28,7 @@ Public sign-up always creates a citizen, whatever role the request asks for. Adm
 - Report with category, sub-type, map pin and up to 3 photos
 - Tracking with a timeline
 - Admin queue, verification, assignment, reassignment
+- Automatic assignment with a priority queue for each department
 - Officer work list, notes and proof
 - Proof approval or return
 - Deadlines and overdue flags
@@ -49,7 +50,7 @@ Public sign-up always creates a citizen, whatever role the request asks for. Adm
 | SUBMITTED | UNDER_REVIEW | Admin | None |
 | UNDER_REVIEW | VERIFIED | Admin | Priority |
 | UNDER_REVIEW | REJECTED | Admin | Reason |
-| VERIFIED | ASSIGNED | Admin | Active officer in the right department |
+| VERIFIED | ASSIGNED | The app, or an admin by hand | Active officer in the right department |
 | ASSIGNED | IN_PROGRESS | Assigned officer | None |
 | IN_PROGRESS | RESOLUTION_SUBMITTED | Assigned officer | Summary and at least one photo |
 | RESOLUTION_SUBMITTED | IN_PROGRESS | Admin | Remarks |
@@ -58,6 +59,28 @@ Public sign-up always creates a citizen, whatever role the request asks for. Adm
 Any other change is refused. REJECTED and RESOLVED are final.
 
 Reassigning is a separate action, allowed in ASSIGNED or IN_PROGRESS. It returns the complaint to ASSIGNED, and the previous officer loses access at once.
+
+### Automatic assignment
+
+Each category belongs to one department. When a complaint is verified, the app gives it to an active officer of that department.
+
+- **Who:** the officer with the fewest active complaints. In a tie, the one who has gone longest without new work. Active means ASSIGNED or IN_PROGRESS; a complaint with proof submitted does not count.
+- **Limit:** 3 active complaints for each officer.
+- **Critical and High** never wait for a free place. If everyone is at the limit, they go to the officer with the least work, and the history says so.
+- **Medium and Low** wait in the department's queue. They stay VERIFIED, so no deadline is running yet.
+
+**Queue order**
+1. Critical, then High. They wait only when the department has no active officer
+2. Complaints that have waited since verification longer than their own time limit (Medium 5 days, Low 10 days)
+3. Medium, then Low
+
+Within each group, the longest wait goes first. Group 2 prevents starvation: without it, a Low complaint could wait forever while Medium ones keep arriving.
+
+**When the queue is checked:** after a complaint is verified, reassigned or changes priority, after proof is submitted, and when an officer is added, moved or reactivated. There is no background job.
+
+**The app never** moves a complaint that an officer already has, mixes demo and real work, or uses the prediction model to choose. An admin can still assign or reassign by hand, even above the limit.
+
+Admins see the queue, each complaint's place in it and each officer's work. Citizens and officers do not.
 
 ## 5. Time rules
 
@@ -129,8 +152,8 @@ Offline: NYC 311 -> training scripts -> model file + metrics report
 | SubType | category, code, name, nyc_descriptor | `nyc_descriptor` empty means no estimate |
 | Complaint | number, title, description, category, sub-type, latitude, longitude, address, status, priority, citizen, the four times | Priority empty until verified; deadline exists only with `assigned_at` |
 | ComplaintPhoto | complaint, uploaded_by, kind, file key, size, submission round | Kinds: REPORT, PROGRESS, PROOF |
-| Assignment | complaint, officer, assigned_by, started_at, ended_at | **Only one open assignment per complaint** (partial unique constraint) |
-| StatusHistory | complaint, actor, action, old and new status, note, created_at | Add only |
+| Assignment | complaint, officer, assigned_by, started_at, ended_at | **Only one open assignment per complaint** (partial unique constraint); `assigned_by` empty means the app |
+| StatusHistory | complaint, actor, action, old and new status, note, created_at | Add only; `actor` empty means the app |
 | Prediction | complaint, estimated days, risk probability, risk level, inputs used, model version, created_at | Add only; the original is never overwritten |
 | Feedback | complaint, rating, comment | After version 1. One per complaint; 1 to 5 |
 | Notification | recipient, complaint, message, read_at | After version 1 |
@@ -143,7 +166,8 @@ Records with history are deactivated, not deleted. Foreign keys use `PROTECT`.
 2. **History:** the model refuses update and delete, including bulk operations, and is read-only in the Django admin. History is written in the same transaction as the change. A person with direct database access could still alter it, so we claim "append-only through the application", not "tamper-proof".
 3. **Assignment:** in one transaction, lock the complaint row, re-check its status, lock the officer, check they are active and in the right department, then save the assignment, times, status and history. If any step fails, none are saved.
 4. **Two admins at once:** the second request waits for the lock, finds the complaint already assigned, and gets a 409 error. The database constraint is a second guard. This is tested with two real PostgreSQL connections; SQLite cannot prove it.
-5. **Permissions:** checked on the server for every request. Each role's queries return only the records it may see, and anything else returns 404. Hiding a button in React is not a security control.
+5. **Two automatic assignments at once:** the department row is locked first, then the waiting complaints, then the officers. The work of each officer is counted after the locks, so two complaints cannot both take the last free place. The queue is a sorted database query, so it survives restarts.
+6. **Permissions:** checked on the server for every request. Each role's queries return only the records it may see, and anything else returns 404. Hiding a button in React is not a security control.
 
 ### Photo visibility
 

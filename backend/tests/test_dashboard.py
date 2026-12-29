@@ -74,7 +74,7 @@ def test_every_number_matches_a_direct_query(api, admin, demo, complaint):
     assert {row["level"]: row["open"] for row in data["open_by_risk"] if row["open"]} == by_risk
     assert sum(row["open"] for row in data["open_by_category"]) == data["open"]
     assert sum(row["open"] for row in data["open_by_risk"]) == data["open"]
-    assert data["demo"] == 23
+    assert data["demo"] == 26
 
 
 def test_an_empty_dashboard(api, admin):
@@ -97,7 +97,7 @@ def test_demo_complaints_are_labelled_and_look_real(api, admin, demo, complaint)
 def test_demo_admin_sees_no_real_people(api, demo_admin, officer, complaint):
     data = dashboard(api, demo_admin)
     assert data["demo"] == Complaint.objects.filter(is_demo=True).count()
-    assert data["open"] == 17
+    assert data["open"] == 20
     assert api.get(f"/api/complaints/{complaint.pk}/").status_code == 404
     assert api.get(f"/api/photos/{complaint.photos.get().pk}/").status_code == 404
     assert api.post(f"/api/complaints/{complaint.pk}/start-review/").status_code == 404
@@ -127,6 +127,17 @@ def test_demo_and_real_work_are_not_mixed(api, demo, admin, officer, complaint):
     assert api.post(address, {"officer": helper.pk}).status_code == 400
 
 
+def test_demo_shows_the_queue_and_the_work_of_each_officer(api, demo_admin):
+    data = dashboard(api, demo_admin)
+    assert [(row["title"], row["place"], row["is_late"]) for row in data["queue"]] == [
+        ("Small pothole in a side lane", 1, True),
+        ("Uneven lane behind the library", 2, False),
+    ]
+    work = {row["name"]: row["active"] for row in data["workload"]}
+    assert work["Demo Officer, Roads"] == data["work_limit"] == 3
+    assert work["Demo Officer, Electrical"] == work["Second Demo Officer, Electrical"] == 1
+
+
 def test_demo_visitors_uploads_are_replaced(demo, pothole):
     visitor = User.objects.get(email="demo.citizen@example.com")
     item = services.report(
@@ -147,7 +158,7 @@ def test_running_the_demo_again_replaces_only_demo_complaints(demo, complaint, p
     before = set(Complaint.objects.filter(is_demo=True).values_list("pk", flat=True))
     call_command("seed_demo", verbosity=0)
     after = set(Complaint.objects.filter(is_demo=True).values_list("pk", flat=True))
-    assert len(after) == len(before) == 23
+    assert len(after) == len(before) == 26
     assert not before & after
     assert complaint.history.count() == 1
     assert StatusHistory.objects.filter(complaint=complaint).exists()

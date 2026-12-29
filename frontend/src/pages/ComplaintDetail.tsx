@@ -1,4 +1,4 @@
-import { ArrowLeft, Ban, Check, MapPin, X } from 'lucide-react'
+import { ArrowLeft, Ban, Check, Hourglass, MapPin, X } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 
@@ -18,6 +18,7 @@ const photoGroups = [
 
 const eventNames: Record<string, string> = {
   reassign: 'Reassigned',
+  'auto-assign': 'Assigned automatically',
   'change-priority': 'Priority changed',
   'add-note': 'Note',
   'return-proof': 'Proof returned',
@@ -161,6 +162,28 @@ function Facts({ complaint }: { complaint: Complaint }) {
   )
 }
 
+function QueueNotice({ complaint }: { complaint: Complaint }) {
+  const queue = complaint.admin?.queue
+  if (!queue) return null
+  return (
+    <section className="card flex gap-3 border-l-4 border-l-signal-400 p-5">
+      <Hourglass size={22} aria-hidden className="mt-0.5 shrink-0 text-brand-700" />
+      <div>
+        <h2 className="font-bold">
+          Waiting for an officer: number {queue.place} in the {complaint.admin!.department.name} queue
+        </h2>
+        <p className="mt-1 text-sm text-slate-700">
+          Waiting {showDuration(queue.waiting_seconds)}.{' '}
+          {queue.has_officers
+            ? 'It is assigned automatically when an officer has a free place.'
+            : 'This department has no active officer. Add one on the Staff page.'}
+          {queue.is_late && ' It has waited longer than its time limit, so it has moved ahead of newer complaints.'}
+        </p>
+      </div>
+    </section>
+  )
+}
+
 export default function ComplaintDetail() {
   const { id } = useParams()
   const [complaint, setComplaint] = useState<Complaint | null>(null)
@@ -197,6 +220,7 @@ export default function ComplaintDetail() {
         </div>
       </header>
       <Progress status={complaint.status} />
+      <QueueNotice complaint={complaint} />
       <Facts complaint={complaint} />
       {complaint.admin && <PredictionPanel complaint={complaint} />}
       <div className="grid items-start gap-6 lg:grid-cols-[5fr_3fr]">

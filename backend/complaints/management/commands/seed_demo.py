@@ -15,7 +15,7 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from accounts.models import Role, User
-from complaints import services
+from complaints import auto_assign, services
 from complaints.models import (
     Assignment,
     Category,
@@ -34,7 +34,7 @@ COMPLAINTS = [
     ("light-out", "Streetlight out on the corner", 23.0451, 72.5312, 2, "", "report"),
     ("leak", "Water leaking across the footpath", 23.0120, 72.5605, 1, "", "review"),
     ("missed-collection", "Bins not emptied this week", 23.0523, 72.6011, 3, "", "review"),
-    ("cave-in", "Road surface sinking", 23.0389, 72.5489, 3, "CRITICAL", "verify"),
+    ("cave-in", "Road surface sinking", 23.0389, 72.5489, 1, "", "review"),
     ("drain-blocked", "Blocked drain by the market", 23.0217, 72.5903, 4, "HIGH", "verify"),
     ("branch-cracked", "Cracked branch over the path", 23.0334, 72.5561, 12, "MEDIUM", "assign"),
     ("lights-out", "Whole lane is dark at night", 23.0605, 72.5820, 5, "HIGH", "assign"),
@@ -54,6 +54,11 @@ COMPLAINTS = [
     ("cracked-road", "Cracks across the bridge road", 23.0265, 72.5745, 2, "MEDIUM", "assign"),
     ("pothole", "Pothole at the school crossing", 23.0374, 72.5617, 1, "HIGH", "work"),
     ("failed-repair", "Repaired patch has sunk again", 23.0442, 72.5856, 6, "LOW", "return"),
+    # That officer now has the most work allowed, so these two wait in the queue.
+    ("cracked-road", "Uneven lane behind the library", 23.0341, 72.5789, 3, "MEDIUM", "verify"),
+    ("pothole", "Small pothole in a side lane", 23.0498, 72.5533, 14, "LOW", "verify"),
+    # Goes to the second Electrical officer, who has less work.
+    ("lamppost-damaged", "Lamppost bent after a crash", 23.0571, 72.5702, 2, "MEDIUM", "verify"),
 ]
 
 
@@ -78,8 +83,18 @@ class Command(BaseCommand):
                 )
                 for category in Category.objects.select_related("department")
             }
+            electrical = Category.objects.get(code="streetlight").department
+            self.account(
+                f"demo.officer.{electrical.pk}b@example.com",
+                f"Second Demo Officer, {electrical.name}",
+                password,
+                Role.OFFICER,
+                electrical,
+            )
             for row in COMPLAINTS:
                 self.complaint(citizen, admin, officers, *row)
+            for department in officers:
+                auto_assign.fill(department, is_demo=True)
         for key in old_files:
             default_storage.delete(key)
         self.stdout.write(f"Created {len(COMPLAINTS)} demo complaints. Accounts:")

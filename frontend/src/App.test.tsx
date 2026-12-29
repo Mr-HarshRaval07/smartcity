@@ -76,7 +76,7 @@ test('an admin sees officers and only open departments can be chosen, then moves
       body: [{ id: 1, name: 'Roads', is_active: true }, { id: 3, name: 'Water', is_active: true }, { id: 2, name: 'Old', is_active: false }],
     },
     'GET /api/admin/officers/': {
-      body: [{ id: 5, name: 'Ravi', email: 'r@example.com', department: 1, department_name: 'Roads', is_active: true, is_demo: true }],
+      body: [{ id: 5, name: 'Ravi', email: 'r@example.com', department: 1, department_name: 'Roads', is_active: true, is_demo: true, active_work: 2 }],
     },
   })
   expect(await screen.findByRole('button', { name: 'Deactivate Ravi' })).toBeTruthy()
@@ -160,9 +160,10 @@ test('someone else’s complaint is not found, and officers cannot report', asyn
 })
 
 test('an admin assigns only active officers from the right department', async () => {
-  const admin = { citizen: 'Asha', citizen_email: 'a@example.com', department: { id: 1, name: 'Roads' }, officer: null, prediction: null }
-  const verified = { ...complaint, status: 'VERIFIED', priority: 'HIGH', actions: ['assign', 'change-priority'], admin }
-  const officer = { id: 5, name: 'Ravi', email: 'r@example.com', department: 1, department_name: 'Roads', is_active: true, is_demo: true }
+  const admin = { citizen: 'Asha', citizen_email: 'a@example.com', department: { id: 1, name: 'Roads' }, officer: null, queue: null, prediction: null }
+  const queue = { place: 2, waiting_seconds: 90000, is_late: false, has_officers: true }
+  const verified = { ...complaint, status: 'VERIFIED', priority: 'LOW', actions: ['assign', 'change-priority'], admin: { ...admin, queue } }
+  const officer = { id: 5, name: 'Ravi', email: 'r@example.com', department: 1, department_name: 'Roads', is_active: true, is_demo: true, active_work: 2 }
   const fetchMock = open('/complaints/7', {
     'GET /api/auth/me/': { body: { user: { ...person, role: 'ADMIN' } } },
     'GET /api/complaints/7/': { body: verified },
@@ -176,8 +177,9 @@ test('an admin assigns only active officers from the right department', async ()
       },
     },
   })
-  await screen.findByRole('option', { name: 'Ravi' })
+  await screen.findByRole('option', { name: 'Ravi (2 active)' })
   expect(screen.getByText('No estimate available.')).toBeTruthy()
+  expect(screen.getByText('Waiting for an officer: number 2 in the Roads queue')).toBeTruthy()
   expect(screen.queryByRole('option', { name: 'Gone' })).toBeNull()
   expect(screen.queryByRole('option', { name: 'Water' })).toBeNull()
   expect(screen.queryByRole('option', { name: 'Real' })).toBeNull()
@@ -195,7 +197,7 @@ test('the prediction panel labels each value and shows the New York notice', asy
     importance: { estimate: { sub_type: 0.6, hour: 0 }, risk: { hour: 0.1, sub_type: 0.2 } },
   }
   const admin = {
-    citizen: 'Asha', citizen_email: 'a@example.com', department: { id: 1, name: 'Roads' }, officer: null, prediction,
+    citizen: 'Asha', citizen_email: 'a@example.com', department: { id: 1, name: 'Roads' }, officer: null, queue: null, prediction,
   }
   open('/complaints/7', {
     'GET /api/auth/me/': { body: { user: { ...person, role: 'ADMIN' } } },
@@ -219,6 +221,8 @@ test('the admin home shows the dashboard numbers and labels demo data', async ()
         open: 14, overdue: 5, resolved: 6, median_resolution_seconds: 183900, demo: 20,
         open_by_category: [{ name: 'Tree', open: 2 }, { name: 'Garbage', open: 12 }],
         open_by_risk: [{ level: 'HIGH', open: 3 }, { level: null, open: 11 }],
+        queue: [{ id: 9, title: 'Side lane', department: 'Roads', priority: 'LOW', place: 1, waiting_seconds: 950400, is_late: true }],
+        workload: [{ id: 5, name: 'Ravi', department_name: 'Roads', active: 3 }], work_limit: 3,
       },
     },
   })
@@ -227,6 +231,11 @@ test('the admin home shows the dashboard numbers and labels demo data', async ()
   expect(screen.getByText('2 days 3 hours')).toBeTruthy()
   expect(screen.getByText('No estimate').nextSibling?.textContent).toBe('11')
   expect(screen.getByText('Demo')).toBeTruthy()
+
+  expect(screen.getByRole('link', { name: 'Side lane' }).getAttribute('href')).toBe('/complaints/9')
+  expect(screen.getByText('Roads · waiting 11 days')).toBeTruthy()
+  expect(screen.getByText('Waited too long')).toBeTruthy()
+  expect(screen.getByText('3 active')).toBeTruthy()
 
   // jsdom has neither of these.
   vi.stubGlobal('matchMedia', () => ({ matches: true }))

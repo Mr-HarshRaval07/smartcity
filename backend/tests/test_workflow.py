@@ -33,6 +33,12 @@ ACTIONS = sorted({action for _, action in ALLOWED})
 OFFICER_ACTIONS = {"start-work", "add-note", "submit-proof"}
 
 
+@pytest.fixture(autouse=True)
+def assign_by_hand(monkeypatch):
+    """These tests check each step alone. test_auto_assign.py checks the automatic one."""
+    monkeypatch.setattr("complaints.auto_assign.fill", lambda *args: None)
+
+
 def make_officer(email, department):
     return User.objects.create_user(
         email, PASSWORD, name=email.split("@")[0], role=Role.OFFICER, department=department

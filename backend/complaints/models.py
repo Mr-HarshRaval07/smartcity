@@ -156,8 +156,9 @@ class Assignment(models.Model):
     officer = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="assignments"
     )
+    # Empty when the app assigned it. See auto_assign.py.
     assigned_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+", null=True
     )
     started_at = models.DateTimeField()
     # Set when the complaint moves to another officer.
@@ -261,7 +262,10 @@ class StatusHistory(AppendOnly):
     """One row for each thing that happened to a complaint. Rows are never changed or removed."""
 
     complaint = models.ForeignKey(Complaint, on_delete=models.PROTECT, related_name="history")
-    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    # Empty when the app did it, not a person.
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+", null=True
+    )
     action = models.CharField(max_length=30)
     old_status = models.CharField(max_length=20, choices=Status.choices, blank=True)
     new_status = models.CharField(max_length=20, choices=Status.choices)
