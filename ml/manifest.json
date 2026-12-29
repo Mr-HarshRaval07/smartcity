@@ -1,0 +1,85 @@
+{
+  "files": {
+    "2024-01.csv": {
+      "rows": 29674,
+      "sha256": "c52d30ca68c9d27a32f49fd1350fc84aaab9d598b9e3efa5c50093966562c253"
+    },
+    "2024-02.csv": {
+      "rows": 25997,
+      "sha256": "0667d23e891c8464716f0ac7088d1344a627fee742dc509aae2f82ecdf7e4595"
+    },
+    "2024-03.csv": {
+      "rows": 31886,
+      "sha256": "698c677d01c5d75ab49d102143a33aa887d8feca828cb545e6acd4fe05700ad3"
+    },
+    "2024-04.csv": {
+      "rows": 32021,
+      "sha256": "360303ecb8bc920729f2cd747fb6a475cf040bee2dcf49df99ffd41a641a2f20"
+    },
+    "2024-05.csv": {
+      "rows": 31491,
+      "sha256": "130d4b92a8dfbc874a4811236b2555e49cb7889790981c09f1ffbb0771c90ab0"
+    },
+    "2024-06.csv": {
+      "rows": 42790,
+      "sha256": "22bc747f9e29dca132a652fe6614f0cd03ad3211af8df4c3e51a7753900448ea"
+    },
+    "2024-07.csv": {
+      "rows": 43592,
+      "sha256": "08037ab8bdcf836a15c540f59b8023dfc894bc05e0ac573fa30b8284cf7c9d9e"
+    },
+    "2024-08.csv": {
+      "rows": 40763,
+      "sha256": "a16f9f09cdb851fa91f9b1cc0df4ac8a1909e856175a9f038067b54dfc48fbd7"
+    },
+    "2024-09.csv": {
+      "rows": 32836,
+      "sha256": "566304fbccefdabbefc6d92f75a91af008765eafdd3a093f143448cf30475668"
+    },
+    "2024-10.csv": {
+      "rows": 30536,
+      "sha256": "ca751138eeba17dae5e62fe4706fdb1e5b9570c831045fbb547f79980b06c5e5"
+    },
+    "2024-11.csv": {
+      "rows": 27057,
+      "sha256": "152f823227976d044bf2a7c860bd778dad8e8cc888cf6f694ef7c98ea2e2d7ba"
+    },
+    "2024-12.csv": {
+      "rows": 28961,
+      "sha256": "9204efc9fb2d09e4c2e78faac30b6ace05823c4c2c43f055de5e240b93e243f9"
+    },
+    "2025-03.csv": {
+      "rows": 33527,
+      "sha256": "f59d18218f130f019bf810e9f3a4d415c119ec77711c3c7fcae26f200b1fe2c5"
+    },
+    "2025-04.csv": {
+      "rows": 32902,
+      "sha256": "95cc6d196abe78910755afe1eef89cdfa907f3d75db76ad1113d184f16b86c39"
+    },
+    "2025-05.csv": {
+      "rows": 35414,
+      "sha256": "226096b69d21e7a1be74821ee9ccc26e1d37ccb37df6747c06434aa47a2ea402"
+    },
+    "2025-06.csv": {
+      "rows": 49369,
+      "sha256": "fe491e671ee5fa8938d402f11a507bf5d205bc4e4ed0c914497af7f0702ab821"
+    },
+    "2025-09.csv": {
+      "rows": 34157,
+      "sha256": "e88c8ec683029664c7bf2fce8d6b0a31fba508c9c519c1722e12507fb71cfbe1"
+    },
+    "2025-10.csv": {
+      "rows": 35885,
+      "sha256": "32fc1424dd31996c14ca37bac3772860ae0fda2446ac1d6ec7e0a8dd2ec86dd0"
+    },
+    "2025-11.csv": {
+      "rows": 26199,
+      "sha256": "6e29464796df60ddfaf9edfb85b38b9fbba28c2c8cc634b3cef9c942b55f7a5c"
+    },
+    "2025-12.csv": {
+      "rows": 29060,
+      "sha256": "83baaadca06e3029b0b1e300d8c3b2d9dfa114ffb858f02c8a7026db71796f09"
+    }
+  },
+  "downloaded": "2026-12-29"
+}

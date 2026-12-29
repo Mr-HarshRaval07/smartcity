@@ -1,11 +1,16 @@
+import json
+import re
 from datetime import date
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
+import download
 import models as m
 import prepare
+import train
 from download import FIELDS, months
 from rules import APP_INPUTS, SPLITS, SUB_TYPES, check_windows
 from train import choose_cutoffs, choose_estimate
@@ -120,3 +125,59 @@ def test_cutoffs_when_high_precision_is_reachable_and_when_it_is_not():
 
 def test_codes_are_unique():
     assert len({sub_type for _, sub_type in SUB_TYPES.values()}) == len(SUB_TYPES) == 29
+
+
+def test_the_recorded_checksums_cover_every_month():
+    files = json.loads(download.MANIFEST.read_text())["files"]
+    assert set(files) == {f"{first:%Y-%m}.csv" for first, _ in months()}
+    assert all(len(item["sha256"]) == 64 for item in files.values())
+
+
+@pytest.fixture
+def small_download(tmp_path, monkeypatch):
+    """Two short files in place of the real ones, already recorded."""
+    monkeypatch.setattr(download, "DATA", tmp_path / "data")
+    monkeypatch.setattr(prepare, "DATA", tmp_path / "data")
+    monkeypatch.setattr(download, "MANIFEST", tmp_path / "manifest.json")
+    monkeypatch.setattr(prepare, "MANIFEST", tmp_path / "manifest.json")
+    dates = [(date(2024, 1, 1), date(2024, 1, 31)), (date(2024, 2, 1), date(2024, 2, 29))]
+    monkeypatch.setattr(download, "months", lambda: iter(dates))
+
+    def fake_month(first, last, path):
+        path.write_text(",".join(FIELDS) + "\n" + ",".join(["x"] * len(FIELDS)) + "\n")
+        return 1
+
+    monkeypatch.setattr(download, "download_month", fake_month)
+    download.main()
+    return tmp_path
+
+
+def test_changed_data_is_refused_and_the_record_is_kept(small_download):
+    changed = small_download / "data" / "2024-02.csv"
+    record = (small_download / "manifest.json").read_text()
+    download.main()  # Unchanged files pass.
+    assert len(prepare.read_raw("train")) == 2
+
+    changed.write_text(changed.read_text().replace("x", "y", 1))
+    with pytest.raises(SystemExit, match=r"2024-02\.csv"):
+        download.main()
+    with pytest.raises(ValueError, match="has changed"):
+        prepare.read_raw("train")
+    assert (small_download / "manifest.json").read_text() == record
+
+    download.main(new_data=True)
+    assert (small_download / "manifest.json").read_text() != record
+    assert len(prepare.read_raw("train")) == 2
+
+
+def test_a_missing_file_is_downloaded_again_and_checked(small_download):
+    record = (small_download / "manifest.json").read_text()
+    (small_download / "data" / "2024-01.csv").unlink()
+    download.main()
+    assert (small_download / "manifest.json").read_text() == record
+
+
+def test_training_never_reads_the_test_set():
+    """A plain check of the source, because one careless line would undo the whole split."""
+    source = Path(train.__file__).read_text(encoding="utf-8")
+    assert re.findall(r"load\((.*?)\)", source) == ['"train"', '"validation"']

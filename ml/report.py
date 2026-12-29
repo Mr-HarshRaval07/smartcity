@@ -111,6 +111,16 @@ def write_report(chosen, test, manifest):
         ]
         for code, label in NAMES.items()
     ]
+    model_score = risk["scores"][risk["chosen"]]["pr_auc"]
+    gain = model_score - max(risk["lookups"].values())
+    lookups = table(
+        ["Validation", "PR-AUC"],
+        [
+            *([name, f"{value:.3f}"] for name, value in risk["lookups"].items()),
+            [risk["chosen"], f"{model_score:.3f}"],
+        ],
+    )
+    top = test["all"]["risk"][risk["chosen"]]["high"]
     text = f"""# Evaluation report
 
 Written by `evaluate.py`. Method and definitions: [ML plan](../../docs/ML_PLAN.md).
@@ -161,6 +171,14 @@ Test ({percent(test["all"]["risk"][risk["chosen"]]["delayed_share"])} delayed):
 
 {risk_section(test["all"]["risk"])}
 
+### How much the model adds
+
+The category baseline is weak, because it gives every complaint in a category the same risk. Simple lookup tables that also use the sub-type come much closer to the model:
+
+{lookups}
+
+These tables were added after the test set had been scored, so they are compared on validation only and took no part in choosing the model. The chosen model is ahead of the best one by {gain:.3f}. Most of the improvement over the category baseline therefore comes from knowing the sub-type, not from machine learning. High finds only {percent(top["recall"])} of the delayed complaints in the test set, so most delays are not flagged.
+
 Cut-offs, chosen on validation: {", ".join(f"{name.title()} from {value:.3f}" for name, value in risk["cutoffs"].items())}. High is the lowest cut-off with at least {HIGH_PRECISION:.0%} precision on {HIGH_MIN_ROWS} or more rows. Medium is the average share of delayed complaints.
 
 ### Calibration
@@ -196,6 +214,7 @@ Settings were tried on {TUNING_ROWS:,} training rows and compared on validation,
 
 def write_card(chosen, test, manifest):
     estimate, risk = chosen["estimate"]["chosen"], chosen["risk"]["chosen"]
+    top = test["all"]["risk"][risk]["high"]
     text = f"""# Model card
 
 | | |
@@ -214,6 +233,8 @@ def write_card(chosen, test, manifest):
 
 ## Limits
 
+- Delay risk is weak. High is right {percent(top["precision"])} of the time and finds {percent(top["recall"])} of delayed complaints. A lookup by sub-type and weekday does almost as well.
+- It has never been used in real work. Nothing shows that it makes repairs faster.
 - Trained on New York City. No accuracy is claimed for Ahmedabad.
 - "Closed" in New York does not always mean repaired.
 - It cannot tell 70 days from 300: both count as 60.

@@ -16,6 +16,8 @@
 
 ## Limits
 
+- Delay risk is weak. High is right 46.4% of the time and finds 4.5% of delayed complaints. A lookup by sub-type and weekday does almost as well.
+- It has never been used in real work. Nothing shows that it makes repairs faster.
 - Trained on New York City. No accuracy is claimed for Ahmedabad.
 - "Closed" in New York does not always mean repaired.
 - It cannot tell 70 days from 300: both count as 60.

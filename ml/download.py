@@ -1,9 +1,10 @@
 """Download the NYC 311 complaints named in the ML plan, one file for each month.
 
-    python download.py
+    python download.py              download what is missing, and check every file
+    python download.py --new-data   accept data that differs, and record its checksums
 
-Files already downloaded are kept. manifest.json records their checksums, so later
-runs can prove they use the same data.
+manifest.json is committed. It has the checksum of every file behind the reported results,
+so anyone can prove that they have the same data. The data itself is not committed.
 """
 
 import calendar
@@ -11,6 +12,7 @@ import csv
 import hashlib
 import io
 import json
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -22,7 +24,7 @@ from rules import NYC_TYPES, SPLITS, WINDOW_DAYS
 
 URL = "https://data.cityofnewyork.us/resource/erm2-nwe9.csv"
 DATA = Path(__file__).parent / "data"
-MANIFEST = DATA / "manifest.json"
+MANIFEST = Path(__file__).parent / "manifest.json"
 PAGE = 50_000
 FIELDS = [
     "unique_key",
@@ -97,22 +99,36 @@ def checksum(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def main():
+def main(new_data=False):
     last_day = max(last for _, last in SPLITS.values())
     if date.today() - last_day < timedelta(days=WINDOW_DAYS + 1):
         raise SystemExit("The last complaints have not had their full window yet.")
     DATA.mkdir(exist_ok=True)
     manifest = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {"files": {}}
+    different = []
     for first, last in months():
         path = DATA / f"{first:%Y-%m}.csv"
-        if path.name in manifest["files"] and path.exists():
+        recorded = manifest["files"].get(path.name)
+        if not path.exists():
+            print(path.name, download_month(first, last, path), "rows", flush=True)
+        found = checksum(path)
+        if recorded and recorded["sha256"] == found:
             continue
-        count = download_month(first, last, path)
-        manifest["files"][path.name] = {"rows": count, "sha256": checksum(path)}
+        if recorded and not new_data:
+            different.append(path.name)
+            continue
+        with path.open(encoding="utf-8", newline="") as file:
+            count = sum(1 for _ in csv.reader(file)) - 1
+        manifest["files"][path.name] = {"rows": count, "sha256": found}
         manifest["downloaded"] = datetime.now(UTC).date().isoformat()
-        MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n")
-        print(path.name, count, flush=True)
+        MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", newline="\n")
+    if different:
+        raise SystemExit(
+            f"Different from the data behind the reported results: {', '.join(different)}. "
+            "New York may have updated its records. Use --new-data to train on them anyway."
+        )
+    print(f"All {len(manifest['files'])} files match manifest.json.")
 
 
 if __name__ == "__main__":
-    main()
+    main(new_data="--new-data" in sys.argv[1:])

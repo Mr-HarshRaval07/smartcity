@@ -97,6 +97,18 @@ Test (18.7% delayed):
 | random forest | 0.322 | 27.3% / 72.7% (46,757) | 44.5% / 5.7% (2,238) |
 | xgboost | 0.324 | 27.2% / 71.5% (46,195) | 46.4% / 4.5% (1,709) |
 
+### How much the model adds
+
+The category baseline is weak, because it gives every complaint in a category the same risk. Simple lookup tables that also use the sub-type come much closer to the model:
+
+| Validation | PR-AUC |
+|---|---|
+| category + sub-type share | 0.340 |
+| sub-type + weekday share | 0.361 |
+| xgboost | 0.368 |
+
+These tables were added after the test set had been scored, so they are compared on validation only and took no part in choosing the model. The chosen model is ahead of the best one by 0.007. Most of the improvement over the category baseline therefore comes from knowing the sub-type, not from machine learning. High finds only 4.5% of the delayed complaints in the test set, so most delays are not flagged.
+
 Cut-offs, chosen on validation: Medium from 0.204, High from 0.465. High is the lowest cut-off with at least 50% precision on 500 or more rows. Medium is the average share of delayed complaints.
 
 ### Calibration

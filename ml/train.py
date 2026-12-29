@@ -28,6 +28,11 @@ from rules import (
 HERE = Path(__file__).parent
 VALIDATION = HERE / "reports" / "validation.json"
 FITTED = HERE / "data" / "fitted.joblib"
+# Only for judging how much the risk model adds. The ML plan's baseline is the category share.
+RISK_LOOKUPS = {
+    "category + sub-type share": ["category", "sub_type"],
+    "sub-type + weekday share": ["sub_type", "weekday"],
+}
 SIMPLE_ESTIMATES = ["category median", "category + sub-type median"]
 
 
@@ -139,6 +144,10 @@ def main():
         "scores": {
             name: m.risk_scores(slow_validation, probability, cutoffs)
             for name, probability in probabilities.items()
+        },
+        "lookups": {
+            name: round(float(pr_auc(m.GroupValue(keys, "mean").fit(inputs(train), slow))), 4)
+            for name, keys in RISK_LOOKUPS.items()
         },
         "settings": risk_settings,
         "chosen": best_risk,

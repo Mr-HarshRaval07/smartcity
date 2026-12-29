@@ -306,6 +306,10 @@
         }
       }
     },
+    "lookups": {
+      "category + sub-type share": 0.3399,
+      "sub-type + weekday share": 0.3607
+    },
     "settings": {
       "random forest": {
         "min_samples_leaf": 100
