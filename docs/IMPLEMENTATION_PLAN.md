@@ -1,6 +1,6 @@
 # SmartCity: Implementation Plan
 
-**Version 1.0, frozen on 29 December 2026.** Any change needs Harsh's approval and a new version number.
+**Version 1.0.1, frozen on 29 December 2026.** Replaces 1.0: computer-specific details removed, no technical decision changed. Any change needs Harsh's approval and a new version number.
 
 Phases run in order, except where phase 5 says otherwise. Each ends with a review before the next begins.
 
@@ -94,17 +94,17 @@ Does not depend on phases 2 to 4, so it can move earlier if needed.
 
 ## 3. Prerequisites
 
-| Item | Status on this laptop | Needed by |
+| Item | Requirement | Needed by |
 |---|---|---|
-| Python 3.12 | Installed (3.12.0) | Phase 1 |
-| Node.js | Installed (24.14) | Phase 1 |
-| PostgreSQL | Installed (18.6), running; needs a project user and password | Phase 1 |
-| Git, GitHub account | Available | Phase 1 |
-| Docker | **Not installed** | Phase 8 |
+| Python 3.12 | 3.12 | Phase 1 |
+| Node.js | 24 | Phase 1 |
+| PostgreSQL | 18, with a project user and password | Phase 1 |
+| Git, GitHub account | Required | Phase 1 |
+| Docker | Reserved for deployment | Phase 8 |
 | Hosting, database and photo bucket accounts | Not chosen; may need a payment card | Phase 8 |
 | Email sending account | Not chosen | Phase 8 |
 
-You create all accounts and passwords yourself.
+The project owner creates all accounts and passwords.
 
 ## 4. Technical risks
 
@@ -112,18 +112,18 @@ You create all accounts and passwords yourself.
 |---|---|
 | ML barely beats the median | Decision rule set in advance; report it honestly |
 | NYC data changes or is slow | Save one dated copy with a checksum; download in monthly parts |
-| Training is too heavy for the laptop | Tune on a sample, then fit the final model once |
+| Training is too heavy for a personal computer | Tune on a sample, then fit the final model once |
 | Free hosting sleeps, limits memory or deletes files | Check limits first; keep photos and data outside the app |
 | XGBoost makes the Docker image large | Measure it; drop it if another model wins |
 | Library versions disagree | Pin versions; train and serve with the same ones |
 | Docker needs Windows virtualisation support | Check before phase 8; GitHub Actions can build the image |
-| **OneDrive syncing** thousands of dependency files and locking them | Decided: the repository will be at `C:\Users\Harsh\Projects\smartcity-python` |
+| **Cloud folder syncing** thousands of dependency files and locking them | Decided: the repository is kept outside cloud-synced folders |
 | Map servers have usage rules | Show attribution and keep demo use light |
 | Scope grows | Nothing new until phase 8 is accepted |
 
 ## 5. Proposed folder structure
 
-Created in phase 1 at `C:\Users\Harsh\Projects\smartcity-python`, outside OneDrive. These documents are copied there first.
+Created in phase 1, outside cloud-synced folders. These documents are copied there first.
 
 ```
 smartcity-python/
@@ -156,6 +156,6 @@ smartcity-python/
 
 ## 6. Decisions made
 
-1. The repository is kept outside OneDrive.
+1. The repository is kept outside cloud-synced folders.
 2. The 60-day window and category-based 80th-percentile delay definition are approved, and were checked against the data.
 3. Text-similarity duplicate detection is removed. The later nearby warning uses category and distance only.
