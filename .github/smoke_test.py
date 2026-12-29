@@ -95,6 +95,8 @@ def check_pages():
     script = re.search(rb'src="(/assets/[^"]+\.js)"', page)[1].decode()
     status, headers, _ = request(script)
     assert status == 200 and "javascript" in headers["Content-Type"]
+    assert "default-src 'self'" in request("/")[1]["Content-Security-Policy"]
+    assert request("/assets/removed-by-an-update.js")[0] == 404
     assert request("/api/unknown/")[0] == 404
     assert request("/api/complaints/")[0] == 403
 

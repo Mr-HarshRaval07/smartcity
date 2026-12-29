@@ -1,6 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
-from threading import Barrier, Event
+from threading import Barrier, Event, Thread
 
 import pytest
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
@@ -8,7 +8,7 @@ from django.db import IntegrityError, connection, transaction
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from tests.conftest import PASSWORD, reset_link
+from tests.conftest import PASSWORD, reset_link, wait_until_blocked
 
 
 def log_in(client, email="citizen@example.com", password=PASSWORD):
@@ -182,21 +182,33 @@ def test_a_slow_mail_server_does_not_reveal_an_account(api, citizen, monkeypatch
 
 @pytest.mark.django_db(transaction=True)
 def test_one_link_cannot_be_used_twice_at_once(citizen, mailoutbox):
+    """The second request arrives before the first one is saved."""
     ask_for_reset(APIClient())
     _, uid, token = reset_link(mailoutbox[0])
+    results = []
 
-    def use(password):
+    def use(password, visitor):
+        # Different visitors, or the second would only be waiting for the shared request count.
+        data = {"uid": uid, "token": token, "password": password}
+        client = APIClient(REMOTE_ADDR=visitor)
+        address = "/api/auth/password-reset/confirm/"
+        return client.post(address, data, format="json").status_code
+
+    def use_second():
         try:
-            data = {"uid": uid, "token": token, "password": password}
-            client = APIClient()
-            address = "/api/auth/password-reset/confirm/"
-            return client.post(address, data, format="json").status_code
+            results.append(use("second-long-password", "10.0.0.2"))
         finally:
             connection.close()
 
-    with ThreadPoolExecutor(2) as pool:
-        results = list(pool.map(use, ["first-long-password", "second-long-password"]))
-    assert sorted(results) == [200, 400]
+    second = Thread(target=use_second)
+    with transaction.atomic():
+        assert use("first-long-password", "10.0.0.1") == 200
+        second.start()
+        wait_until_blocked(second)
+    second.join()
+    assert results == [400]
+    citizen.refresh_from_db()
+    assert citizen.check_password("first-long-password")
 
 
 @pytest.mark.django_db(transaction=True)

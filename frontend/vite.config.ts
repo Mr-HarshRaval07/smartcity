@@ -9,5 +9,5 @@ export default defineConfig({
     // Keeping the original Host header lets Django's CSRF origin check pass.
     proxy: { '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false } },
   },
-  test: { environment: 'jsdom' },
+  test: { environment: 'jsdom', include: ['src/**/*.test.tsx'] },
 })
