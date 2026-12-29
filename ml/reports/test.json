@@ -1,0 +1,423 @@
+{
+  "data": {
+    "rows": 93643,
+    "outcomes": {
+      "within window": 88292,
+      "closed later": 2173,
+      "no closing date": 3057,
+      "impossible date": 121
+    },
+    "same_instant": 2601,
+    "same_instant_by_category": {
+      "drainage": 152,
+      "garbage": 0,
+      "road": 753,
+      "streetlight": 84,
+      "traffic-signal": 970,
+      "tree": 0,
+      "water-leakage": 642
+    },
+    "recorded_as_60": 0.0571,
+    "busiest_closing_day": {
+      "drainage": {
+        "closures": 980,
+        "usual": 35
+      },
+      "garbage": {
+        "closures": 510,
+        "usual": 269
+      },
+      "road": {
+        "closures": 254,
+        "usual": 93
+      },
+      "streetlight": {
+        "closures": 144,
+        "usual": 8
+      },
+      "traffic-signal": {
+        "closures": 383,
+        "usual": 60
+      },
+      "tree": {
+        "closures": 349,
+        "usual": 7
+      },
+      "water-leakage": {
+        "closures": 138,
+        "usual": 55
+      }
+    }
+  },
+  "all": {
+    "estimate": {
+      "category median": {
+        "mae": 5.7549,
+        "median_error": 0.9167,
+        "by_category": {
+          "drainage": {
+            "mae": 1.3102,
+            "median_error": 0.1431
+          },
+          "garbage": {
+            "mae": 2.4053,
+            "median_error": 0.8248
+          },
+          "road": {
+            "mae": 5.9226,
+            "median_error": 0.7814
+          },
+          "streetlight": {
+            "mae": 13.1305,
+            "median_error": 3.3899
+          },
+          "traffic-signal": {
+            "mae": 0.7048,
+            "median_error": 0.0583
+          },
+          "tree": {
+            "mae": 17.7229,
+            "median_error": 8.0342
+          },
+          "water-leakage": {
+            "mae": 3.7755,
+            "median_error": 0.233
+          }
+        }
+      },
+      "category + sub-type median": {
+        "mae": 5.5373,
+        "median_error": 0.9362,
+        "by_category": {
+          "drainage": {
+            "mae": 1.1256,
+            "median_error": 0.2278
+          },
+          "garbage": {
+            "mae": 2.24,
+            "median_error": 0.8452
+          },
+          "road": {
+            "mae": 5.8206,
+            "median_error": 0.8984
+          },
+          "streetlight": {
+            "mae": 12.925,
+            "median_error": 3.4424
+          },
+          "traffic-signal": {
+            "mae": 0.7099,
+            "median_error": 0.0681
+          },
+          "tree": {
+            "mae": 16.767,
+            "median_error": 8.3446
+          },
+          "water-leakage": {
+            "mae": 3.7536,
+            "median_error": 0.3663
+          }
+        }
+      },
+      "random forest": {
+        "mae": 5.5364,
+        "median_error": 0.8853,
+        "by_category": {
+          "drainage": {
+            "mae": 1.1385,
+            "median_error": 0.2019
+          },
+          "garbage": {
+            "mae": 2.2049,
+            "median_error": 0.8276
+          },
+          "road": {
+            "mae": 5.6953,
+            "median_error": 0.6538
+          },
+          "streetlight": {
+            "mae": 12.9849,
+            "median_error": 4.0148
+          },
+          "traffic-signal": {
+            "mae": 0.7004,
+            "median_error": 0.0635
+          },
+          "tree": {
+            "mae": 16.9723,
+            "median_error": 9.5186
+          },
+          "water-leakage": {
+            "mae": 3.759,
+            "median_error": 0.3709
+          }
+        }
+      },
+      "xgboost": {
+        "mae": 5.5949,
+        "median_error": 1.077,
+        "by_category": {
+          "drainage": {
+            "mae": 1.2298,
+            "median_error": 0.3545
+          },
+          "garbage": {
+            "mae": 2.2437,
+            "median_error": 0.9067
+          },
+          "road": {
+            "mae": 5.8578,
+            "median_error": 0.9612
+          },
+          "streetlight": {
+            "mae": 12.7862,
+            "median_error": 3.3718
+          },
+          "traffic-signal": {
+            "mae": 0.8261,
+            "median_error": 0.2546
+          },
+          "tree": {
+            "mae": 17.0067,
+            "median_error": 9.189
+          },
+          "water-leakage": {
+            "mae": 3.9644,
+            "median_error": 1.0398
+          }
+        }
+      }
+    },
+    "risk": {
+      "category share": {
+        "pr_auc": 0.1903,
+        "delayed_share": 0.1874,
+        "medium": {
+          "flagged": 10295,
+          "precision": 0.1913,
+          "recall": 0.1122
+        },
+        "high": {
+          "flagged": 0,
+          "precision": null,
+          "recall": 0.0
+        }
+      },
+      "random forest": {
+        "pr_auc": 0.3218,
+        "delayed_share": 0.1874,
+        "medium": {
+          "flagged": 46757,
+          "precision": 0.2728,
+          "recall": 0.7267
+        },
+        "high": {
+          "flagged": 2238,
+          "precision": 0.4455,
+          "recall": 0.0568
+        }
+      },
+      "xgboost": {
+        "pr_auc": 0.3236,
+        "delayed_share": 0.1874,
+        "medium": {
+          "flagged": 46195,
+          "precision": 0.2717,
+          "recall": 0.715
+        },
+        "high": {
+          "flagged": 1709,
+          "precision": 0.464,
+          "recall": 0.0452
+        }
+      }
+    },
+    "calibration_error": 0.0304
+  },
+  "without_same_instant": {
+    "estimate": {
+      "category median": {
+        "mae": 5.9014,
+        "median_error": 0.939,
+        "by_category": {
+          "drainage": {
+            "mae": 1.3358,
+            "median_error": 0.1556
+          },
+          "garbage": {
+            "mae": 2.4053,
+            "median_error": 0.8248
+          },
+          "road": {
+            "mae": 6.1956,
+            "median_error": 0.7252
+          },
+          "streetlight": {
+            "mae": 13.1796,
+            "median_error": 3.3719
+          },
+          "traffic-signal": {
+            "mae": 0.779,
+            "median_error": 0.0479
+          },
+          "tree": {
+            "mae": 17.7229,
+            "median_error": 8.0342
+          },
+          "water-leakage": {
+            "mae": 4.0337,
+            "median_error": 0.2309
+          }
+        }
+      },
+      "category + sub-type median": {
+        "mae": 5.6776,
+        "median_error": 0.9576,
+        "by_category": {
+          "drainage": {
+            "mae": 1.139,
+            "median_error": 0.2243
+          },
+          "garbage": {
+            "mae": 2.24,
+            "median_error": 0.8452
+          },
+          "road": {
+            "mae": 6.0961,
+            "median_error": 0.8248
+          },
+          "streetlight": {
+            "mae": 12.9722,
+            "median_error": 3.4264
+          },
+          "traffic-signal": {
+            "mae": 0.7807,
+            "median_error": 0.0625
+          },
+          "tree": {
+            "mae": 16.767,
+            "median_error": 8.3446
+          },
+          "water-leakage": {
+            "mae": 4.0094,
+            "median_error": 0.3757
+          }
+        }
+      },
+      "random forest": {
+        "mae": 5.6743,
+        "median_error": 0.918,
+        "by_category": {
+          "drainage": {
+            "mae": 1.15,
+            "median_error": 0.1954
+          },
+          "garbage": {
+            "mae": 2.2049,
+            "median_error": 0.8276
+          },
+          "road": {
+            "mae": 5.9511,
+            "median_error": 0.5665
+          },
+          "streetlight": {
+            "mae": 13.0313,
+            "median_error": 3.9881
+          },
+          "traffic-signal": {
+            "mae": 0.77,
+            "median_error": 0.0582
+          },
+          "tree": {
+            "mae": 16.9723,
+            "median_error": 9.5186
+          },
+          "water-leakage": {
+            "mae": 4.0131,
+            "median_error": 0.3835
+          }
+        }
+      },
+      "xgboost": {
+        "mae": 5.7227,
+        "median_error": 1.082,
+        "by_category": {
+          "drainage": {
+            "mae": 1.2354,
+            "median_error": 0.3449
+          },
+          "garbage": {
+            "mae": 2.2437,
+            "median_error": 0.9067
+          },
+          "road": {
+            "mae": 6.1041,
+            "median_error": 0.8931
+          },
+          "streetlight": {
+            "mae": 12.8296,
+            "median_error": 3.3407
+          },
+          "traffic-signal": {
+            "mae": 0.8747,
+            "median_error": 0.2428
+          },
+          "tree": {
+            "mae": 17.0067,
+            "median_error": 9.189
+          },
+          "water-leakage": {
+            "mae": 4.1817,
+            "median_error": 1.0452
+          }
+        }
+      }
+    },
+    "risk": {
+      "category share": {
+        "pr_auc": 0.1923,
+        "delayed_share": 0.1928,
+        "medium": {
+          "flagged": 10295,
+          "precision": 0.1913,
+          "recall": 0.1122
+        },
+        "high": {
+          "flagged": 0,
+          "precision": null,
+          "recall": 0.0
+        }
+      },
+      "random forest": {
+        "pr_auc": 0.3251,
+        "delayed_share": 0.1928,
+        "medium": {
+          "flagged": 46095,
+          "precision": 0.2767,
+          "recall": 0.7267
+        },
+        "high": {
+          "flagged": 2220,
+          "precision": 0.4491,
+          "recall": 0.0568
+        }
+      },
+      "xgboost": {
+        "pr_auc": 0.3268,
+        "delayed_share": 0.1928,
+        "medium": {
+          "flagged": 45582,
+          "precision": 0.2753,
+          "recall": 0.715
+        },
+        "high": {
+          "flagged": 1696,
+          "precision": 0.4676,
+          "recall": 0.0452
+        }
+      }
+    },
+    "calibration_error": 0.0315
+  },
+  "scored": "2026-12-29"
+}

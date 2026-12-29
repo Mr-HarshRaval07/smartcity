@@ -1,0 +1,58 @@
+{
+  "version": "1.0",
+  "sha256": "04a9224fbf87445292e6163c715a3f1c9a9b713492a87beceaffe281b0b51652",
+  "estimate_model": "category + sub-type median",
+  "risk_model": "xgboost",
+  "window_days": 60,
+  "thresholds": {
+    "drainage": 1.4611,
+    "garbage": 3.9352,
+    "road": 3.9818,
+    "streetlight": 43.0129,
+    "traffic-signal": 1.0,
+    "tree": 60.0,
+    "water-leakage": 2.2467
+  },
+  "cutoffs": {
+    "medium": 0.204,
+    "high": 0.465
+  },
+  "show_probability": true,
+  "importance": {
+    "estimate": {
+      "sub_type": 0.5949,
+      "category": 0.5261,
+      "weekday": 0.0,
+      "hour": 0.0
+    },
+    "risk": {
+      "sub_type": 0.1488,
+      "weekday": 0.0228,
+      "category": 0.0101,
+      "hour": 0.0078
+    }
+  },
+  "data_downloaded": "2026-12-29",
+  "splits": {
+    "train": [
+      "2024-01-01",
+      "2024-12-30"
+    ],
+    "validation": [
+      "2025-03-01",
+      "2025-06-30"
+    ],
+    "test": [
+      "2025-09-01",
+      "2025-12-31"
+    ]
+  },
+  "test_mae": 5.5373,
+  "test_pr_auc": 0.3236,
+  "libraries": {
+    "numpy": "2.6.0",
+    "pandas": "3.1.2",
+    "scikit-learn": "1.10.0",
+    "xgboost-cpu": "3.5.0"
+  }
+}
