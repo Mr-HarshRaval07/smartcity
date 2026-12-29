@@ -7,7 +7,7 @@ Related: [ML plan](ML_PLAN.md), [deployment](DEPLOYMENT.md).
 
 A web app where citizens report civic problems, admins verify and assign them, and officers fix them and upload proof. A machine learning model estimates how long a complaint will take from submission, and flags those likely to be unusually slow.
 
-This is a solo project. It should show full-stack development, backend engineering, database design, ML evaluation and deployment.
+This is a solo project. It should show full-stack development, backend engineering, database design, ML evaluation and a tested production image.
 
 **Not in version 1:** LLMs or chatbots, native mobile apps, microservices, Kubernetes, real-time officer tracking, computer vision.
 
@@ -228,7 +228,7 @@ No written reasons are generated. If a category has no matching data, or the mod
 | Tests | GitHub Actions runs backend tests on real PostgreSQL, frontend checks, a browser test of the whole workflow and the image build |
 | Email | SMTP settings for password resets and officer invitations; printed to the console in development |
 
-The chosen providers and their limits are in [Deployment](DEPLOYMENT.md).
+The app is not on a public host. A plan for free providers is in [Deployment](DEPLOYMENT.md).
 
 ## 11. Inconsistencies found and resolved
 

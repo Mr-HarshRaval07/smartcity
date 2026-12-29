@@ -1,5 +1,7 @@
 # Deployment
 
+**This is a plan. The app has not been put on these services.** GitHub Actions tests the production image with a real PostgreSQL database and a stand-in for the photo bucket. The hosts, real email and the live checks below are untested.
+
 One free service from each of three providers. The app itself is not tied to them: it needs any host that runs a Docker image, any PostgreSQL 18, any private S3-compatible bucket and any SMTP account.
 
 | Need | Service | Free limit, checked 29 December 2026 |

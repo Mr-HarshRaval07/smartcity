@@ -2,11 +2,15 @@
 
 A civic complaint platform. Citizens report problems such as potholes and broken streetlights, admins assign them, and officers upload proof of the fix. It also shows admins a rough estimate of how long each complaint may take, learned from public New York City data.
 
-Not deployed publicly yet.
+There is no public site. It runs on your own computer by following [Setup](#setup), and GitHub Actions builds and tests the production Docker image.
 
 ![Admin dashboard with demo data](docs/screenshots/dashboard.jpg)
 
 ![Complaint page with the prediction panel](docs/screenshots/prediction.jpg)
+
+| A citizen reports a problem | An officer works on a complaint |
+|---|---|
+| ![Report form with a map pin](docs/screenshots/report.jpg) | ![Officer page with the next step](docs/screenshots/officer.jpg) |
 
 The screenshots show invented demo data.
 
@@ -187,7 +191,7 @@ GitHub Actions runs these checks on every push, using a real PostgreSQL database
 
 The `Dockerfile` builds one image that serves React and the API. It needs a separate PostgreSQL database, a private S3-compatible bucket and an SMTP account. The container updates the database when it starts.
 
-[Deployment](docs/DEPLOYMENT.md) has the chosen free services, their limits, every step, and backup and recovery. Two settings need care on any host:
+It has not been put on a public host. [Deployment](docs/DEPLOYMENT.md) has a plan for doing so with free services: their limits, every step, and backup and recovery. Two settings need care on any host:
 
 - **`TRUSTED_PROXIES`:** the number of proxies in front of the app. They must add the visitor's address to `X-Forwarded-For`, and nobody may reach the container around them. Otherwise the limits can be avoided
 - **`DB_SSLMODE`:** `verify-full` when the database is on another computer, or at least `require`
