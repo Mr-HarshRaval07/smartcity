@@ -4,6 +4,8 @@ A civic complaint platform. Citizens report problems such as potholes and broken
 
 There is no public site. It runs on your own computer by following [Setup](#setup), and GitHub Actions builds and tests the production Docker image.
 
+![One complaint from report to resolved: a citizen reports it, an admin verifies it, SmartCity assigns an officer, the officer adds proof and the admin approves](docs/screenshots/demo.gif)
+
 ![Admin dashboard with demo data](docs/screenshots/dashboard.jpg)
 
 ![Complaint page with the prediction panel](docs/screenshots/prediction.jpg)
@@ -12,7 +14,7 @@ There is no public site. It runs on your own computer by following [Setup](#setu
 |---|---|
 | ![Report form with a map pin](docs/screenshots/report.jpg) | ![Officer page with the next step](docs/screenshots/officer.jpg) |
 
-The screenshots show invented demo data.
+All pictures show invented demo data.
 
 ## Features
 
@@ -205,3 +207,5 @@ It has not been put on a public host. [Deployment](docs/DEPLOYMENT.md) has a pla
 ## Licence
 
 The code is under the [MIT licence](LICENSE). The New York City data is not included. Map pictures are © OpenStreetMap contributors.
+
+Built with an AI coding assistant (Claude). Idea, requirements and decisions by Harsh Raval.
