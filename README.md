@@ -201,3 +201,7 @@ It has not been put on a public host. [Deployment](docs/DEPLOYMENT.md) has a pla
 - [Specification](docs/SPECIFICATION.md): features, workflow, data model and security
 - [ML plan](docs/ML_PLAN.md): data, method and evaluation
 - [Deployment](docs/DEPLOYMENT.md): hosting, checks, backup and recovery
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The New York City data is not included. Map pictures are © OpenStreetMap contributors.
